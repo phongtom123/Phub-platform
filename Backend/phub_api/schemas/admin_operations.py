@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 import re
-from phub_api.schemas.pricing import PricingOverrides
+from phub_api.schemas.pricing import PricingModel
 
 Resource = Literal['orders', 'receipts', 'inventory', 'settings', 'notifications', 'support']
 Money = Decimal
@@ -21,7 +21,7 @@ class Line(StrictModel):
     unit_price: Money | None = Field(None, ge=0, max_digits=18, decimal_places=2)
 
 
-class ReceiptPricingLine(Line, PricingOverrides):
+class ReceiptPricingLine(Line, PricingModel):
     pass
 
 class Document(StrictModel):
@@ -118,7 +118,8 @@ class Empty(StrictModel):
     pass
 
 class ConfirmReceipt(StrictModel):
-    pricing_version: str = Field(pattern=r'^[a-f0-9]{64}$')
+    # Accepted for older clients; receiving no longer depends on sale pricing.
+    pricing_version: str | None = Field(None, pattern=r'^[a-f0-9]{64}$', deprecated=True)
 
 
 COMMANDS = {

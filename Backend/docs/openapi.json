@@ -1713,8 +1713,7 @@
           "gia_nhap": "2000000.00",
           "ma_phieu_nhap": 1,
           "sku": "INTEL-I5-14400F",
-          "so_luong_nhap": 2,
-          "ty_le_loi_nhuan": null
+          "so_luong_nhap": 2
         },
         "properties": {
           "gia_nhap": {
@@ -1733,26 +1732,13 @@
           "so_luong_nhap": {
             "description": "so_luong_nhap",
             "type": "integer"
-          },
-          "ty_le_loi_nhuan": {
-            "anyOf": [
-              {
-                "pattern": "^-?\\d+(\\.\\d{1,4})?$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "ty_le_loi_nhuan · chuỗi decimal, không phải JSON number"
           }
         },
         "required": [
           "ma_phieu_nhap",
           "sku",
           "so_luong_nhap",
-          "gia_nhap",
-          "ty_le_loi_nhuan"
+          "gia_nhap"
         ],
         "title": "CT_PHIEU_NHAPRead",
         "type": "object"
@@ -7914,7 +7900,6 @@
       "PHIEU_NHAPRead": {
         "additionalProperties": false,
         "example": {
-          "dinh_gia_da_ap_dung": false,
           "ghi_chu": null,
           "ma_kho": 1,
           "ma_ncc": 1,
@@ -7928,10 +7913,6 @@
           "trang_thai": "NHAP"
         },
         "properties": {
-          "dinh_gia_da_ap_dung": {
-            "description": "dinh_gia_da_ap_dung",
-            "type": "boolean"
-          },
           "ghi_chu": {
             "anyOf": [
               {
@@ -8018,8 +7999,7 @@
           "nguoi_tao",
           "nguoi_cap_nhat",
           "nguoi_xac_nhan",
-          "ghi_chu",
-          "dinh_gia_da_ap_dung"
+          "ghi_chu"
         ],
         "title": "PHIEU_NHAPRead",
         "type": "object"
@@ -9733,14 +9713,21 @@
             "type": "string"
           },
           "pricing_version": {
-            "pattern": "^[a-f0-9]{64}$",
-            "title": "Pricing Version",
-            "type": "string"
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "deprecated": true,
+            "title": "Pricing Version"
           }
         },
         "required": [
-          "expected_version",
-          "pricing_version"
+          "expected_version"
         ],
         "title": "ReceiptConfirmVersion",
         "type": "object"
@@ -33041,8 +33028,7 @@
                       "gia_nhap": "2000000.00",
                       "ma_phieu_nhap": 1,
                       "sku": "INTEL-I5-14400F",
-                      "so_luong_nhap": 2,
-                      "ty_le_loi_nhuan": null
+                      "so_luong_nhap": 2
                     }
                   ],
                   "page": 1,
@@ -33241,7 +33227,6 @@
                 "example": {
                   "data": [
                     {
-                      "dinh_gia_da_ap_dung": false,
                       "ghi_chu": null,
                       "ma_kho": 1,
                       "ma_ncc": 1,

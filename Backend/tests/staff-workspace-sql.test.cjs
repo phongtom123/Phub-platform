@@ -4,7 +4,7 @@ const fs = require('node:fs'), path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { PGlite } = require(process.env.PHUB_PGLITE_MODULE || '@electric-sql/pglite');
 const migrations = path.resolve(__dirname, '../migrations');
-const sql = name => fs.readFileSync(path.join(migrations, name), 'utf8');
+const sql = name => fs.readFileSync(path.join(migrations, name), 'utf8').replace(/\r\n/g, '\n');
 (async () => {
  const db = await PGlite.create();
  try {
@@ -24,6 +24,8 @@ const sql = name => fs.readFileSync(path.join(migrations, name), 'utf8');
    '20261112043742_invoice_buyer_email_compatibility.sql',
    '20261112045449_counter_orders_all_active_warehouses.sql',
    '20261112140000_register_links_counter_orders.sql',
+   '20261130072724_fix_pricing_rpc_transaction_mode.sql',
+   '20261130073807_manual_product_sale_prices.sql',
   ];
   for (const name of names) {
    try {
@@ -32,6 +34,8 @@ const sql = name => fs.readFileSync(path.join(migrations, name), 'utf8');
    } catch (error) { throw new Error(`Migration ${name}: ${error.message}`); }
   }
   await db.exec(sql('20261112045449_counter_orders_all_active_warehouses.sql')); // repeat-safe
+  await db.exec(sql('20261130072724_fix_pricing_rpc_transaction_mode.sql')); // repeat-safe
+  await db.exec(sql('20261130073807_manual_product_sale_prices.sql')); // repeat-safe
   await db.exec(`
    insert into public."KHO"(ma_kho,ten_kho,dia_chi) values(1,'Store 1','Address'),(2,'Store 2','Address') on conflict do nothing;
    insert into public."NHAN_VIEN"(ma_nhan_vien,loai_nhan_vien,ho_ten,ma_kho) values('NV1','ADMIN','Admin',null),('NV2','NHAN_VIEN','Staff',1);
@@ -47,6 +51,20 @@ const sql = name => fs.readFileSync(path.join(migrations, name), 'utf8');
   await db.exec('set role service_role');
   const rpc = async (name, args) => (await db.query(`select ${name}(${args.map((_,i)=>'$'+(i+1)).join(',')}) result`, args)).rows[0].result;
   const forbidden = promise => assert.rejects(promise, e => e.code === '42501' || e.message === 'ADMIN_FORBIDDEN');
+  // Model PostgREST's POST transaction choice: STABLE means READ ONLY and
+  // would reject the FOR SHARE inside the active-staff authorization guard.
+  for (const [signature, name, args] of [
+   ['public.pricing_context_v1(text,text)', 'public.pricing_context_v1', ['STAFF','SKU1']],
+   ['public.receipt_pricing_preview_v1(text,integer)', 'public.receipt_pricing_preview_v1', ['STAFF',2]],
+  ]) {
+   const definition = (await db.query('select provolatile,prosecdef from pg_proc where oid=$1::regprocedure',[signature])).rows[0];
+   await db.exec(definition.provolatile === 'v' ? 'begin read write' : 'begin read only');
+   try { assert.ok(await rpc(name,args)); } finally { await db.exec('rollback'); }
+   assert.equal(definition.prosecdef,false,'Pricing RPC must not bypass caller permissions');
+   for (const role of ['anon','authenticated']) {
+    assert.equal((await db.query('select has_function_privilege($1,$2,$3) permitted',[role,signature,'EXECUTE'])).rows[0].permitted,false);
+   }
+  }
   assert.equal((await rpc('public.warehouse_read_v1',['STAFF','receipts','{}'])).total,2,'Staff reads both warehouses');
   await forbidden(rpc('public.warehouse_read_v1',['AD1','receipts','{}']));
   await forbidden(rpc('public.admin_read_v1',['STAFF','summary','{}']));
@@ -71,18 +89,20 @@ const sql = name => fs.readFileSync(path.join(migrations, name), 'utf8');
   assert.equal(saved.receipt.ma_kho,2);
   assert.equal(saved.lines[0].quantity,7);
   assert.equal((await rpc('public.priced_receipt_v1',['STAFF','WAREHOUSE','update',editKey,2,JSON.stringify(edit)])).replayed,true);
-  const quote = await rpc('public.receipt_pricing_preview_v1',['STAFF',2]);
-  const confirm = JSON.stringify({expected_version:saved.version,pricing_version:quote.version});
+  const beforePrice = (await db.query('select gia_ban_hien_tai::text price from public."SAN_PHAM" where sku=$1',['SKU1'])).rows[0].price;
+  const confirm = JSON.stringify({expected_version:saved.version});
   const confirmKey = randomUUID();
   const confirmed = await rpc('public.priced_receipt_v1',['STAFF','WAREHOUSE','confirm',confirmKey,2,confirm]);
   assert.equal(confirmed.receipt.trang_thai,'DA_NHAP');
   assert.equal((await rpc('public.priced_receipt_v1',['STAFF','WAREHOUSE','confirm',confirmKey,2,confirm])).replayed,true);
   assert.equal((await db.query('select so_luong_ton from public."TON_KHO" where ma_kho=2 and sku=$1',['SKU1'])).rows[0].so_luong_ton,7,'Retry must not duplicate stock');
   assert.equal((await db.query('select count(*)::int total from public."TON_KHO" where ma_kho=1')).rows[0].total,0,'Must not receive into employee assignment');
+  assert.equal((await db.query('select gia_ban_hien_tai::text price from public."SAN_PHAM" where sku=$1',['SKU1'])).rows[0].price,beforePrice,'Receiving must not change the manually maintained sale price');
+  await assert.rejects(db.query('update public."CT_PHIEU_NHAP" set gia_nhap=1 where ma_phieu_nhap=2'),/PRICING_FROZEN/);
   const priced = await rpc('public.priced_receipt_v1',['STAFF','ADMIN','lines',randomUUID(),1,JSON.stringify({lines:[{sku:'SKU1',quantity:3,unit_price:'80.00',markup_rate:'25',taxes:[{code:'VAT',name:'VAT',rate:'10'}]}]})]);
   assert.equal(priced.data[0].ma_phieu_nhap,1,'Shared operational UI retains its response shape');
   const pricedQuote = await rpc('public.receipt_pricing_preview_v1',['STAFF',1]);
-  assert.equal(Number(pricedQuote.lines[0].price.pre_tax),100,'Staff can edit markup in shared receipt UI');
+  assert.equal(Number(pricedQuote.lines[0].price.pre_tax),100,'Legacy pricing inputs remain readable for compatibility');
   assert.equal(Number(pricedQuote.lines[0].price.after_tax),110);
   const lookup = await rpc('public.staff_counter_customer_email_v1',['STAFF','  CUSTOMER@example.com  ']);
   assert.equal(lookup.data[0].ma_kh,'KH1');
@@ -91,14 +111,14 @@ const sql = name => fs.readFileSync(path.join(migrations, name), 'utf8');
   assert.equal('mat_khau' in lookup.data[0],false);
   await forbidden(rpc('public.staff_counter_customer_email_v1',['CUSTOMER','customer@example.com']));
   await db.exec(`insert into public."TON_KHO"(ma_kho,sku,so_luong_ton) values(1,'SKU1',20);`);
-  const guestBody = JSON.stringify({recipient:'Walk-in',buyer_email:'  GUEST@example.com  ',lines:[{sku:'SKU1',warehouse_id:1,quantity:1,unit_price:'80.00'}]});
+  const guestBody = JSON.stringify({recipient:'Walk-in',buyer_email:'  GUEST@example.com  ',lines:[{sku:'SKU1',warehouse_id:1,quantity:1,unit_price:'100.00'}]});
   const guestKey = randomUUID();
   const guestOrder = await rpc('public.staff_counter_order_email_v1',['STAFF',guestKey,guestBody]);
   assert.equal(guestOrder.data[0].email_nguoi_mua,'guest@example.com');
   assert.equal(guestOrder.data[0].ma_kh,null,'Walk-in email does not assign an account');
   assert.equal((await rpc('public.staff_counter_order_email_v1',['STAFF',guestKey,guestBody])).replayed,true);
   // A staff member assigned to warehouse 1 can sell from active warehouse 2.
-  const crossWarehouseBody = JSON.stringify({...JSON.parse(guestBody), lines:[{sku:'SKU1',warehouse_id:2,quantity:1,unit_price:'80.00'}]});
+  const crossWarehouseBody = JSON.stringify({...JSON.parse(guestBody), lines:[{sku:'SKU1',warehouse_id:2,quantity:1,unit_price:'100.00'}]});
   const crossWarehouseKey = randomUUID();
   const catalogWarehouses = (await rpc('public.staff_counter_catalog_v1',['STAFF','products','SKU1'])).data.map(item => item.warehouse_id).sort();
   assert.deepEqual(catalogWarehouses,[1,2],'Counter search includes all active warehouses');
@@ -112,7 +132,7 @@ const sql = name => fs.readFileSync(path.join(migrations, name), 'utf8');
   assert.ok((await rpc('public.staff_counter_catalog_v1',['STAFF','products','SKU1'])).data.every(item => item.warehouse_id !== 2));
   await assert.rejects(rpc('public.staff_counter_order_email_v1',['STAFF',randomUUID(),crossWarehouseBody]),/VALIDATION_ERROR/);
   await db.exec('reset role; update public."KHO" set trang_thai=1 where ma_kho=2; set role service_role');
-  const excessive = JSON.stringify({...JSON.parse(guestBody),lines:[{sku:'SKU1',warehouse_id:2,quantity:1000000,unit_price:'80.00'}]});
+  const excessive = JSON.stringify({...JSON.parse(guestBody),lines:[{sku:'SKU1',warehouse_id:2,quantity:1000000,unit_price:'100.00'}]});
   await assert.rejects(rpc('public.staff_counter_order_email_v1',['STAFF',randomUUID(),excessive]),/INSUFFICIENT_STOCK/);
   const memberBody = {...JSON.parse(guestBody),customer_id:'KH1',buyer_email:'customer@example.com'};
   const memberOrder = await rpc('public.staff_counter_order_email_v1',['STAFF',randomUUID(),JSON.stringify(memberBody)]);

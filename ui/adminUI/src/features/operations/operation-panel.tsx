@@ -18,8 +18,6 @@ import {
 } from "./api";
 import "./operations.css";
 import { useAdminAuth } from "../../components/admin/auth-provider";
-import { ReceiptPricing, ReceiptPricingSummary } from "../pricing/pricing-editor";
-import { pricingRequest, confirmationMessage, type PriceInputs, type ReceiptPriceQuote } from "../../../../shared/pricing";
 import { InvoiceCreator } from "./invoice-creator";
 import { CounterBuyerFields, counterBuyerReady, emptyCounterBuyer, normalizedBuyerEmail } from "./counter-buyer-fields";
 import type { AdminOrderDetailData } from "../orders/order-detail-data";
@@ -50,7 +48,6 @@ const actions: Record<
   ],
 };
 type Line = {
-  pricing?: PriceInputs;
   sku: string;
   quantity: string;
   warehouse_id: string;
@@ -292,20 +289,14 @@ export function OperationPanel({
         throw new Error(
           "Phiếu có hơn 100 dòng. Chưa thể chỉnh sửa bằng biểu mẫu này.",
         );
-      // Generic table metadata omits JSON snapshots. Use the pricing API so
-      // reopening a draft cannot silently replace its tax list with [].
-      const quote = await pricingRequest<ReceiptPriceQuote>(`receipts/${id}`);
-      if (quote.status !== "NHAP") throw new Error("Phiếu đã được xử lý. Hãy làm mới.");
       setLines(
         body.data.length
           ? body.data.map((l: DataRow) => {
-            const price = quote.lines.find(line => line.sku === l.sku)?.price;
             return ({
               sku: String(l.sku),
               quantity: String(l.so_luong_nhap ?? l.so_luong),
               warehouse_id: "",
               unit_price: String(l.gia_nhap ?? ""),
-              pricing: price ? { markup_rate: price.markup_rate, taxes: price.taxes.map(tax => ({ code: tax.code, name: tax.name, rate: tax.rate })) } : undefined,
             }); })
           : [blankLine()],
       );
@@ -353,7 +344,6 @@ export function OperationPanel({
         ? { warehouse_id: Number(l.warehouse_id) }
         : {}),
       unit_price: l.unit_price,
-      ...(resource === "receipts" ? l.pricing ?? {} : {}),
     }));
     if (mode === "lines") {
       void run(mode, { lines: values });
@@ -620,25 +610,10 @@ export function OperationPanel({
                   key={a.action}
                   disabled={busy || Boolean(pending.current)}
                   onClick={() => {
-                    if (resource === "receipts" && a.action === "confirm") {
-                      setBusy(true);
-                      setError("");
-                      pricingRequest<ReceiptPriceQuote>(`receipts/${id}`)
-                        .then((quote) => {
-                          const approved = window.confirm(
-                            confirmationMessage(quote),
-                          );
-                          setBusy(false);
-                          if (approved)
-                            void run(a.action, {
-                              pricing_version: quote.version,
-                            });
-                        })
-                        .catch((reason) => {
-                          setBusy(false);
-                          setError(reason.message);
-                        });
-                    } else if (window.confirm(`${a.label}?`)) void run(a.action);
+                    const message = resource === "receipts" && a.action === "confirm"
+                      ? "Xác nhận nhập kho? Tồn kho sẽ tăng theo phiếu; giá bán sản phẩm được quản lý riêng."
+                      : `${a.label}?`;
+                    if (window.confirm(message)) void run(a.action);
                   }}
                 >
                   {a.label}
@@ -663,7 +638,6 @@ export function OperationPanel({
           </>
         )}
       </div>
-      {resource === "receipts" && id && <ReceiptPricingSummary receiptId={Number(id)} status={status} />}
       {error && (
         <p className="live-error" role="alert">
           {error}{" "}
@@ -761,7 +735,7 @@ export function OperationPanel({
                         label={`Chọn sản phẩm dòng ${index + 1}`}
                         required value={l.sku}
                         disabled={busy || Boolean(pending.current)}
-                        onChange={(sku) => setLine(index, { sku, pricing: undefined })}
+                        onChange={(sku) => setLine(index, { sku })}
                       /> : <ReferenceInput
                         field="sku"
                         label={`Chọn sản phẩm dòng ${index + 1}`}
@@ -770,7 +744,6 @@ export function OperationPanel({
                         onChange={(v, r) =>
                           setLine(index, {
                             sku: v,
-                            pricing: undefined,
                             ...(resource === "orders" && r
                               ? { unit_price: String(r.gia_ban_hien_tai) }
                               : {}),
@@ -836,7 +809,6 @@ export function OperationPanel({
                     >
                       Bỏ dòng
                     </button>
-                    {resource === "receipts" && <ReceiptPricing sku={l.sku} cost={l.unit_price} value={l.pricing} disabled={busy || Boolean(pending.current)} onChange={pricing => setLine(index, { pricing })} />}
                   </div>
                 ))}
                 <button
