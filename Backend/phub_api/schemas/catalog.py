@@ -36,12 +36,16 @@ class StockStatus(str, Enum):
 class CatalogQuery(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    advanced: bool = Field(
+        default=False,
+        description="Diễn giải q theo cú pháp AND, OR, NOT, ngoặc và so sánh giá >=, <=.",
+    )
     subcategory_id: list[Identifier] = Field(
         default_factory=list, max_length=50,
         description="Mã LOAI_SP_CON; lặp tham số để chọn nhiều danh mục con, kết hợp bằng OR.",
     )
 
-    q: str | None = Field(default=None, max_length=100, description="Tìm chuỗi trong tên hoặc SKU, không phân biệt hoa/thường; ký tự đặc biệt được tìm nguyên văn.")
+    q: str | None = Field(default=None, max_length=100, description="Tìm trong tên hoặc SKU; khi advanced=true hỗ trợ AND, OR, NOT, ngoặc và giá>=/giá<=.")
     include_inactive: bool = Field(default=False, description="Hiện cả sản phẩm tạm ngừng (trạng thái 2), chỉ để xem; luôn loại sản phẩm đã ẩn (0), loại sản phẩm vẫn phải hoạt động.")
     category_id: list[Identifier] = Field(default_factory=list, max_length=20, description="Mã LOAI_SP; chỉ lọc các loại đã chọn. Lặp tham số để chọn nhiều loại, kết hợp bằng OR.")
     brand: str | None = Field(default=None, max_length=100, description="Giá trị thuong_hieu từ /api/catalog/brands; so khớp chính xác.")

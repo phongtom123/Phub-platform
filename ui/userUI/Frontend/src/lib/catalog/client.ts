@@ -5,6 +5,13 @@ export class CatalogApiError extends Error {
   constructor(message: string, public status: number) { super(message); }
 }
 
+export function isAdvancedCatalogQuery(query: string): boolean {
+  return query.trim().split(/\s+/).length > 1
+    || /^\s*["'(]/.test(query)
+    || /\b(?:AND|OR|NOT)\b/i.test(query)
+    || /(?:gia|giá|price)\s*(?:>=|<=)/i.test(query);
+}
+
 export async function readJson(response: Response): Promise<unknown> {
   let data: unknown;
   try { data = await response.json(); }
@@ -77,6 +84,7 @@ export function queryFor(request: CatalogRequest): URLSearchParams {
   const params = new URLSearchParams();
   params.set("include_inactive", "true");
   if (request.q.trim()) params.set("q", request.q.trim());
+  if (isAdvancedCatalogQuery(request.q)) params.set("advanced", "true");
   request.filters.categories.forEach(id => params.append("category_id", id));
   request.filters.subcategories.forEach(id => params.append("subcategory_id", id));
   if (request.filters.brand) params.set("brand", request.filters.brand);

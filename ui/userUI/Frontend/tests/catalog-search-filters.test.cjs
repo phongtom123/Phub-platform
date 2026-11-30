@@ -11,7 +11,7 @@ function load(file, dependencies = {}) {
   return scope.exports;
 }
 const data = load("components/catalog/catalogData.ts");
-const { queryFor } = load("lib/catalog/client.ts");
+const { isAdvancedCatalogQuery, queryFor } = load("lib/catalog/client.ts");
 const { filtersFromParams, priceFilterError } = load("lib/catalog/filters.ts", { "@/components/catalog/catalogData": data });
 
 test("filter query survives URL refresh and changing result pages or sort", () => {
@@ -38,6 +38,18 @@ test("supports filters without a keyword and clears them without dropping the ke
   assert.equal(cleared.get("q"), "memory");
   assert.equal(cleared.get("stock_status"), null);
   assert.equal(cleared.get("min_price"), null);
+});
+
+test("advanced catalog operators are sent to the backend without changing plain search", () => {
+  const request = { q: "RTX AND giá>=1000000 OR CPU NOT Intel", filters: data.emptyFilters, sort: "position", page: 1, pageSize: 20, view: "grid" };
+  assert.equal(queryFor(request).get("advanced"), "true");
+  assert.equal(queryFor({ ...request, q: "PC 4070" }).get("advanced"), "true");
+  assert.equal(queryFor({ ...request, q: "RTX" }).get("advanced"), null);
+  assert.equal(queryFor({ ...request, q: '"RTX 4070"' }).get("advanced"), "true");
+  assert.equal(isAdvancedCatalogQuery("gia >= 100"), true);
+  assert.equal(isAdvancedCatalogQuery("ordinary"), false);
+  assert.equal(isAdvancedCatalogQuery('"RTX"'), true);
+  assert.equal(isAdvancedCatalogQuery("(RTX)"), true);
 });
 
 test("validates bounded monetary ranges precisely before sending a search", () => {

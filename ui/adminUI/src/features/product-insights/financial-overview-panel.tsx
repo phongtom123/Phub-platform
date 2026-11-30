@@ -15,8 +15,15 @@ import {
   type YearlyCashflowItem,
 } from "./product-insights-data";
 import { QUARTER_COLORS, QUARTERS, quarterStarted, type QuarterNumber } from "./quarterly-product-comparison";
+import { ReportTableActions } from "./report-table-actions";
 
 type OverviewTab = "cashflow" | "quarters" | "employees" | "customers";
+const OVERVIEW_TABLE_NAMES: Record<OverviewTab, string> = {
+  cashflow: "Thu chi theo năm",
+  quarters: "Doanh thu theo quý",
+  employees: "Doanh thu theo nhân viên",
+  customers: "Doanh thu theo khách hàng",
+};
 
 type Props = {
   selectedYear: number;
@@ -551,8 +558,15 @@ export function FinancialOverviewPanel({
         <div className={styles.overviewSplit}>
           {/* LEFT: Data Table */}
           <div className={styles.overviewPane}>
-            <span className={styles.pairTag}>Bảng số liệu</span>
-            <div className={styles.overviewTableFrame}>
+            <ReportTableActions
+              fileName={`tong-hop-${tab}-${allYearsScope ? "tat-ca-nam" : `${effectiveRange.start ?? "bat-dau"}-${effectiveRange.end ?? "hien-tai"}`}.xlsx`}
+              sheetName={OVERVIEW_TABLE_NAMES[tab]}
+              printTitle={`${OVERVIEW_TABLE_NAMES[tab]} · ${allYearsScope ? "Tất cả các năm" : scopeLabel}`}
+              disabled={current.loading || (tab === "employees" && data.by_employee.length === 0) || (tab === "customers" && data.by_customer.length === 0)
+                || ((tab === "cashflow" || tab === "quarters") && data.yearly.length === 0)}
+            >
+              <span className={styles.pairTag}>Bảng số liệu</span>
+              <div className={styles.overviewTableFrame}>
               {tab === "cashflow" && (
                 <table className={`${base.timelineTable} ${styles.overviewTable}`}>
                   <colgroup>
@@ -581,13 +595,13 @@ export function FinancialOverviewPanel({
                           title={`Năm ${row.year}: Thu ${formatVND(row.total_income)} · Chi ${formatVND(row.total_expense)} · Thu−Chi ${formatNet(row.net_amount)}`}
                           onClick={() => handlePinYear(pinnedYear === row.year ? null : row.year)}
                         >
-                          <td className={styles.truncate}>
+                          <td className={styles.truncate} data-excel-value={row.year}>
                             <strong>{row.year}</strong>
                             {row.year === data.current_year && <span className={styles.currentYearBadge}>Hiện hành</span>}
                           </td>
-                          <td className={styles.num} title={formatVND(row.total_income)}><strong>{compactVND(Number(row.total_income))}</strong></td>
-                          <td className={styles.num} title={formatVND(row.total_expense)}>{compactVND(Number(row.total_expense))}</td>
-                          <td className={styles.num} title={formatNet(row.net_amount)}>
+                          <td className={styles.num} title={formatVND(row.total_income)} data-excel-value={row.total_income}><strong>{compactVND(Number(row.total_income))}</strong></td>
+                          <td className={styles.num} title={formatVND(row.total_expense)} data-excel-value={row.total_expense}>{compactVND(Number(row.total_expense))}</td>
+                          <td className={styles.num} title={formatNet(row.net_amount)} data-excel-value={row.net_amount}>
                             <span className={netPillClass(row.net_amount)}>{formatNetCompact(row.net_amount)}</span>
                           </td>
                           <td className={styles.num} title={`${formatNumber(row.invoice_count)} hóa đơn · ${formatNumber(row.receipt_count)} phiếu nhập`}>
@@ -600,9 +614,9 @@ export function FinancialOverviewPanel({
                   <tfoot>
                     <tr className={styles.totalRow}>
                       <td>Tổng</td>
-                      <td className={styles.num} title={formatVND(data.totals.total_income)}>{compactVND(Number(data.totals.total_income))}</td>
-                      <td className={styles.num} title={formatVND(data.totals.total_expense)}>{compactVND(Number(data.totals.total_expense))}</td>
-                      <td className={styles.num} title={formatNet(data.totals.net_amount)}>
+                      <td className={styles.num} title={formatVND(data.totals.total_income)} data-excel-value={data.totals.total_income}>{compactVND(Number(data.totals.total_income))}</td>
+                      <td className={styles.num} title={formatVND(data.totals.total_expense)} data-excel-value={data.totals.total_expense}>{compactVND(Number(data.totals.total_expense))}</td>
+                      <td className={styles.num} title={formatNet(data.totals.net_amount)} data-excel-value={data.totals.net_amount}>
                         <span className={netPillClass(data.totals.net_amount)}>{formatNetCompact(data.totals.net_amount)}</span>
                       </td>
                       <td className={styles.num}>{formatNumber(data.totals.invoice_count)}/{formatNumber(data.totals.receipt_count)}</td>
@@ -649,7 +663,7 @@ export function FinancialOverviewPanel({
                             const started = quarterStarted(row.year, q);
                             const isActiveCell = row.year === selectedYear && selectedQuarter === q;
                             return (
-                              <td key={q} className={`${styles.num} ${isActiveCell ? styles.quarterBestCell : ""}`}>
+                              <td key={q} className={`${styles.num} ${isActiveCell ? styles.quarterBestCell : ""}`} data-excel-value={started ? row.quarters[i] : ""}>
                                 {!started ? (
                                   <span className={styles.muted}>—</span>
                                 ) : (
@@ -669,7 +683,7 @@ export function FinancialOverviewPanel({
                               </td>
                             );
                           })}
-                          <td className={styles.num} title={formatVND(row.product_sales)}>
+                          <td className={styles.num} title={formatVND(row.product_sales)} data-excel-value={row.product_sales}>
                             <strong>{compactVND(Number(row.product_sales))}</strong>
                           </td>
                         </tr>
@@ -680,11 +694,11 @@ export function FinancialOverviewPanel({
                     <tr className={styles.totalRow}>
                       <td>Tổng</td>
                       {quarterYearTotals.map((val, i) => (
-                        <td key={i} className={styles.num} title={formatVND(val)}>
+                        <td key={i} className={styles.num} title={formatVND(val)} data-excel-value={val}>
                           {val > 0 ? compactVND(val) : "0"}
                         </td>
                       ))}
-                      <td className={styles.num} title={formatVND(data.totals.product_sales)}>
+                      <td className={styles.num} title={formatVND(data.totals.product_sales)} data-excel-value={data.totals.product_sales}>
                         {compactVND(Number(data.totals.product_sales))}
                       </td>
                     </tr>
@@ -737,8 +751,8 @@ export function FinancialOverviewPanel({
                               </td>
                               <td className={styles.num}>{formatNumber(emp.invoice_count)}</td>
                               <td className={styles.num}>{formatNumber(emp.items_sold)}</td>
-                              <td className={styles.num} title={formatVND(emp.total_amount)}><strong>{compactVND(Number(emp.total_amount))}</strong></td>
-                              <td className={styles.num} title={formatVND(emp.collected_amount)}>{compactVND(Number(emp.collected_amount))}</td>
+                              <td className={styles.num} title={formatVND(emp.total_amount)} data-excel-value={emp.total_amount}><strong>{compactVND(Number(emp.total_amount))}</strong></td>
+                              <td className={styles.num} title={formatVND(emp.collected_amount)} data-excel-value={emp.collected_amount}>{compactVND(Number(emp.collected_amount))}</td>
                             </tr>
                           );
                         })}
@@ -748,8 +762,8 @@ export function FinancialOverviewPanel({
                           <td>Tổng ({data.by_employee.length})</td>
                           <td className={styles.num}>{formatNumber(empTotals.invoices)}</td>
                           <td className={styles.num}>{formatNumber(empTotals.items)}</td>
-                          <td className={styles.num} title={formatVND(empTotals.total)}>{compactVND(empTotals.total)}</td>
-                          <td className={styles.num} title={formatVND(empTotals.collected)}>{compactVND(empTotals.collected)}</td>
+                          <td className={styles.num} title={formatVND(empTotals.total)} data-excel-value={empTotals.total}>{compactVND(empTotals.total)}</td>
+                          <td className={styles.num} title={formatVND(empTotals.collected)} data-excel-value={empTotals.collected}>{compactVND(empTotals.collected)}</td>
                         </tr>
                       </tfoot>
                     </table>
@@ -802,8 +816,8 @@ export function FinancialOverviewPanel({
                               </td>
                               <td className={styles.num}>{formatNumber(cust.invoice_count)}</td>
                               <td className={styles.num}>{formatNumber(cust.items_sold)}</td>
-                              <td className={styles.num} title={formatVND(cust.total_amount)}><strong>{compactVND(Number(cust.total_amount))}</strong></td>
-                              <td className={styles.num} title={formatVND(cust.collected_amount)}>{compactVND(Number(cust.collected_amount))}</td>
+                              <td className={styles.num} title={formatVND(cust.total_amount)} data-excel-value={cust.total_amount}><strong>{compactVND(Number(cust.total_amount))}</strong></td>
+                              <td className={styles.num} title={formatVND(cust.collected_amount)} data-excel-value={cust.collected_amount}>{compactVND(Number(cust.collected_amount))}</td>
                             </tr>
                           );
                         })}
@@ -813,8 +827,8 @@ export function FinancialOverviewPanel({
                           <td>Tổng ({data.by_customer.length})</td>
                           <td className={styles.num}>{formatNumber(custTotals.invoices)}</td>
                           <td className={styles.num}>{formatNumber(custTotals.items)}</td>
-                          <td className={styles.num} title={formatVND(custTotals.total)}>{compactVND(custTotals.total)}</td>
-                          <td className={styles.num} title={formatVND(custTotals.collected)}>{compactVND(custTotals.collected)}</td>
+                          <td className={styles.num} title={formatVND(custTotals.total)} data-excel-value={custTotals.total}>{compactVND(custTotals.total)}</td>
+                          <td className={styles.num} title={formatVND(custTotals.collected)} data-excel-value={custTotals.collected}>{compactVND(custTotals.collected)}</td>
                         </tr>
                       </tfoot>
                     </table>
@@ -822,6 +836,7 @@ export function FinancialOverviewPanel({
                 )
               )}
             </div>
+            </ReportTableActions>
           </div>
 
           {/* RIGHT: Matching Vertical Bar Chart */}

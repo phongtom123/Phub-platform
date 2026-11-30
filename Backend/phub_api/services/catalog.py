@@ -31,6 +31,7 @@ from phub_api.services.catalog_availability import available_skus, available_qua
 from phub_api.services import catalog_cache
 from phub_api.config.orders import OrderSettings
 from phub_api.services.catalog_facets import build_facets, filter_products
+from phub_api.services.catalog_search import matches_advanced_search, parse_advanced_search
 
 COMPONENT_REF_PATTERN = re.compile(r"^(?:(\d+)x\s+)?((?:L_LINHKIEN_|SP|SEED_SP)\w+)$")
 
@@ -199,8 +200,17 @@ class CatalogService:
         )
 
     def list_products(self, filters: CatalogQuery) -> ProductPage:
-        if filters.color or filters.stock_status or filters.spec:
-            products = [self.product_from_row(row) for row in self.repository.products(filters)]
+        expression = None
+        query_filters = filters
+        if filters.advanced:
+            try:
+                expression = parse_advanced_search(filters.q or "")
+            except ValueError as exc:
+                raise CatalogError(422, "VALIDATION_ERROR", str(exc)) from None
+            query_filters = filters.model_copy(update={"q": None})
+
+        if filters.advanced or filters.color or filters.stock_status or filters.spec:
+            products = [self.product_from_row(row) for row in self.repository.products(query_filters)]
             if filters.spec:
                 products = filter_products(self.resolve_component_specs(products), filters.spec)
             if filters.color:
@@ -212,6 +222,8 @@ class CatalogService:
                 for product in products:
                     product.stock_status = StockStatus.IN_STOCK if product.is_active and product.sku in available else StockStatus.OUT_OF_STOCK
                 products = [product for product in products if product.stock_status == filters.stock_status]
+            if expression:
+                products = [product for product in products if matches_advanced_search(expression, product)]
             total = len(products)
             start = (filters.page - 1) * filters.page_size
             items = self.resolve_component_specs(products[start:start + filters.page_size])
@@ -234,7 +246,16 @@ class CatalogService:
 
     def compute_facets(self, filters: CatalogQuery):
         scope = filters.model_copy(update={"brand": None, "min_price": None, "max_price": None, "color": None, "stock_status": None, "spec": []})
+        expression = None
+        if filters.advanced:
+            try:
+                expression = parse_advanced_search(filters.q or "")
+            except ValueError as exc:
+                raise CatalogError(422, "VALIDATION_ERROR", str(exc)) from None
+            scope = scope.model_copy(update={"q": None})
         products = self.resolve_component_specs([self.product_from_row(row) for row in self.repository.products(scope)])
+        if expression:
+            products = [product for product in products if matches_advanced_search(expression, product)]
         available = available_skus(self.repository, [product.sku for product in products]) if filters.stock_status else None
         return build_facets(products, filters, available)
 
