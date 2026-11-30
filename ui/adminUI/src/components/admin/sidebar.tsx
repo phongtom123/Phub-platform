@@ -51,7 +51,7 @@ const navigation = [
     label: "KHO HÀNG",
     items: [
       ["inventory", "Tồn kho", Warehouse],
-      ["receipts", "Phiếu nhập", FileInput],
+      ["receipts", "Nhập hàng", FileInput],
       ["dispatches", "Phiếu xuất", FileOutput],
       ["suppliers", "Nhà cung cấp", Truck],
     ],

@@ -16,7 +16,7 @@ export const moduleNames: Record<ModuleKey, string> = {
   products: "Sản phẩm",
   categories: "Loại sản phẩm",
   inventory: "Tồn kho",
-  receipts: "Phiếu nhập",
+  receipts: "Nhập hàng",
   dispatches: "Phiếu xuất",
   transfers: "Chuyển kho",
   suppliers: "Nhà cung cấp",

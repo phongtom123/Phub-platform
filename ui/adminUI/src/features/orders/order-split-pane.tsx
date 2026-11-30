@@ -13,7 +13,11 @@ const MAX_HEIGHT = 2400;
 const clamp = (width: number) => Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, width));
 
 /** Store only the layout preference; order data stays in the session cache. */
-export function OrderSplitPane({ detail, list }: { detail: ReactNode; list: ReactNode }) {
+export function OrderSplitPane({ detail, list, entityLabel = "đơn hàng", storageKey }: {
+  detail: ReactNode; list: ReactNode; entityLabel?: string; storageKey?: string;
+}) {
+  const widthKey = storageKey ? `phub-${storageKey}-detail-right-width-v1` : WIDTH_KEY;
+  const heightKey = storageKey ? `phub-${storageKey}-workspace-height-v1` : HEIGHT_KEY;
   const root = useRef<HTMLDivElement>(null);
   const id = useId();
   const [width, setWidth] = useState(DEFAULT_WIDTH);
@@ -27,13 +31,13 @@ export function OrderSplitPane({ detail, list }: { detail: ReactNode; list: Reac
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(WIDTH_KEY);
+      const saved = localStorage.getItem(widthKey);
       const value = saved === null ? DEFAULT_WIDTH : Number(saved);
       if (Number.isFinite(value)) { currentWidth.current = clamp(value); setWidth(clamp(value)); }
-      const savedHeight = localStorage.getItem(HEIGHT_KEY);
+      const savedHeight = localStorage.getItem(heightKey);
       if (savedHeight !== null && Number.isFinite(Number(savedHeight))) updateHeight(Number(savedHeight));
     } catch { /* The splitter still works when storage is unavailable. */ }
-  }, []);
+  }, [widthKey, heightKey]);
 
   useEffect(() => {
     const element = root.current;
@@ -49,7 +53,7 @@ export function OrderSplitPane({ detail, list }: { detail: ReactNode; list: Reac
     currentWidth.current = next;
     setWidth(next);
     if (persist) {
-      try { localStorage.setItem(WIDTH_KEY, String(next)); } catch { /* Optional preference. */ }
+      try { localStorage.setItem(widthKey, String(next)); } catch { /* Optional preference. */ }
     }
   }
 
@@ -58,16 +62,16 @@ export function OrderSplitPane({ detail, list }: { detail: ReactNode; list: Reac
     currentHeight.current = next; setHeight(next);
     if (persist) {
       try {
-        if (next === null) localStorage.removeItem(HEIGHT_KEY);
-        else localStorage.setItem(HEIGHT_KEY, String(next));
+        if (next === null) localStorage.removeItem(heightKey);
+        else localStorage.setItem(heightKey, String(next));
       } catch { /* Optional preference. */ }
     }
   }
 
   return <div ref={root} id={`${id}-workspace`} className={`${styles.workspace}${dragging ? ` ${styles.resizing}` : heightDragging ? ` ${styles.heightResizing}` : ""}`}
     style={{ "--order-pane-width": `${width}%`, "--order-workspace-height": height === null ? undefined : `${height}px` } as CSSProperties}>
-    <section className={styles.listPane} aria-label="Danh sách đơn hàng">{list}</section>
-    <div className={styles.splitter} role="separator" tabIndex={0} aria-label="Điều chỉnh độ rộng chi tiết đơn hàng"
+    <section className={styles.listPane} aria-label={`Danh sách ${entityLabel}`}>{list}</section>
+    <div className={styles.splitter} role="separator" tabIndex={0} aria-label={`Điều chỉnh độ rộng chi tiết ${entityLabel}`}
       aria-orientation="vertical" aria-controls={id} aria-valuemin={MIN_WIDTH} aria-valuemax={MAX_WIDTH}
       aria-valuenow={Math.round(width)} aria-valuetext={`${Math.round(width)}% chiều rộng`}
       title="Kéo để chỉnh độ rộng. Phím trái/phải để điều chỉnh, nhấp đúp để đặt lại."
@@ -98,7 +102,7 @@ export function OrderSplitPane({ detail, list }: { detail: ReactNode; list: Reac
         event.preventDefault(); update(next, true);
       }}><span aria-hidden="true" /></div>
     <div id={id} className={styles.detailPane}>{detail}</div>
-    <div className={styles.heightSplitter} role="separator" tabIndex={0} aria-label="Điều chỉnh chiều cao khung đơn hàng"
+    <div className={styles.heightSplitter} role="separator" tabIndex={0} aria-label={`Điều chỉnh chiều cao khung ${entityLabel}`}
       aria-orientation="horizontal" aria-controls={`${id}-workspace`} aria-valuemin={MIN_HEIGHT} aria-valuemax={MAX_HEIGHT}
       aria-valuenow={height ?? measuredHeight} aria-valuetext={`${height ?? measuredHeight} pixel`}
       title="Kéo lên/xuống để chỉnh chiều cao. Nhấp đúp để về chiều cao tự động."
