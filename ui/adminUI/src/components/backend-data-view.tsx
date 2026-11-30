@@ -40,7 +40,8 @@ type Column = DataColumn;
 type Resource = { name: string; title: string; keys: string[]; columns: Column[]; writable: boolean;
   draft_update_path?: string | null; draft_update_fields?: string[] | null };
 type Page = { data: Row[]; total: number; page: number; page_size: number; order_id?: string;
-  customer_accounts?: Record<string, CustomerLinkedAccount | null>; order_summaries?: Record<string, OrderSummary> };
+  customer_accounts?: Record<string, CustomerLinkedAccount | null>; order_summaries?: Record<string, OrderSummary>;
+  receipt_totals?: Record<string, string | null> };
 type View = { key: string | null; edit: boolean; create: boolean; orderId: string | null };
 
 const labels: Record<string, string> = {
@@ -166,15 +167,16 @@ function GenericBackendDataView({ resource, embedded = false }: { resource: stri
         : current.data.filter(row => row.ma_donhang !== saved.ma_donhang), total: current.total - (keep ? 0 : 1) };
     });
   }, [filters.trang_thai]);
-  const savedReceipt = useCallback((saved: Row) => {
+  const savedReceipt = useCallback((saved: Row, total?: string) => {
     setResult(current => {
       if (!current || !current.data.some(row => row.ma_phieu_nhap === saved.ma_phieu_nhap)) return current;
       const keep = !filters.trang_thai || saved.trang_thai === filters.trang_thai;
       const previous = current.data.find(row => row.ma_phieu_nhap === saved.ma_phieu_nhap)!;
       const merged = { ...previous, ...saved };
-      if (keep && sameAdminData(previous, merged)) return current;
+      if (keep && sameAdminData(previous, merged) && (total === undefined || current.receipt_totals?.[String(saved.ma_phieu_nhap)] === total)) return current;
       return { ...current, data: keep ? current.data.map(row => row.ma_phieu_nhap === saved.ma_phieu_nhap ? merged : row)
-        : current.data.filter(row => row.ma_phieu_nhap !== saved.ma_phieu_nhap), total: current.total - (keep ? 0 : 1) };
+        : current.data.filter(row => row.ma_phieu_nhap !== saved.ma_phieu_nhap), total: current.total - (keep ? 0 : 1),
+        receipt_totals: total === undefined ? current.receipt_totals : { ...current.receipt_totals, [String(saved.ma_phieu_nhap)]: total } };
     });
   }, [filters.trang_thai]);
   const [loading, setLoading] = useState(true);
@@ -446,7 +448,7 @@ function GenericBackendDataView({ resource, embedded = false }: { resource: stri
         {resource === "orders" ? <OrderData rows={result?.data ?? []} columns={meta.columns} keys={meta.keys} version={version} label={label}
           related={available.filter(item => orderChildren.includes(item.name))} onRowChanged={savedOrder} onDetailOpenChange={setOrderDetailOpen} initialOrderId={initialOrderId}
           onDismissInitial={() => router.replace(dataHref("orders", { filters }))} summaries={result?.order_summaries} />
-        : receiptWorkspace ? <ReceiptData rows={result?.data ?? []} version={version} initialReceiptId={initialReceiptId}
+        : receiptWorkspace ? <ReceiptData rows={result?.data ?? []} totals={result?.receipt_totals} version={version} initialReceiptId={initialReceiptId}
           onRowChanged={savedReceipt} onEditingChange={setInlineEditing}
           onDismissInitial={() => router.replace(dataHref("receipts", { filters }))} />
         : inlineEnabled ? <InlineDataTable resource={resource} rows={result?.data ?? []} columns={listColumns} keys={meta.keys}

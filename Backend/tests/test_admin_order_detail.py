@@ -94,6 +94,33 @@ def test_full_aggregate_is_scoped_private_and_exact(detail_client):
     assert "tong_tien_sau_thue::text" in next(r for r in requests if r.url.path.endswith("HOA_DON")).url.params["select"]
 
 
+@pytest.mark.parametrize("status", ["DA_AP_DUNG", "DA_HUY"])
+def test_voucher_code_is_scoped_and_only_code_is_exposed(detail_client, status):
+    client, state, requests = detail_client
+    state["tables"]["SU_DUNG_VOUCHER"] = [{"ma_su_dung": 8, "ma_voucher": 4, "ma_donhang": ORDER,
+        "ma_kh": "KH1", "so_tien_giam": "100.25", "trang_thai": status,
+        "voucher_ref": {"ma_code": "SAVE10", "secret": "hidden"}}]
+    response = client.get(URL)
+    assert response.status_code == 200
+    use = response.json()["voucher_uses"][0]
+    assert use["ma_code"] == "SAVE10" and use["so_tien_giam"] == "100.25" and use["trang_thai"] == status
+    assert "hidden" not in response.text and "voucher_ref" not in use
+    request = next(request for request in requests if request.url.path.endswith("SU_DUNG_VOUCHER"))
+    assert "voucher_ref:VOUCHER(ma_code)" in request.url.params["select"]
+    assert request.url.params["ma_donhang"] == f"eq.{ORDER}"
+
+
+@pytest.mark.parametrize("reference", [None, {}, {"ma_code": None}])
+def test_missing_voucher_reference_keeps_recorded_discount(detail_client, reference):
+    client, state, _ = detail_client
+    state["tables"]["SU_DUNG_VOUCHER"] = [{"ma_su_dung": 8, "ma_voucher": 4, "ma_donhang": ORDER,
+        "so_tien_giam": "100.25", "trang_thai": "DA_AP_DUNG", "voucher_ref": reference}]
+    response = client.get(URL)
+    assert response.status_code == 200
+    assert response.json()["voucher_uses"][0]["ma_code"] is None
+    assert response.json()["voucher_uses"][0]["so_tien_giam"] == "100.25"
+
+
 def test_all_pages_and_warehouse_lines_preserved(detail_client):
     client, state, requests = detail_client
     state["tables"]["CT_DON_HANG"] = [{"ma_ct_donhang": i, "ma_donhang": ORDER, "sku": "SKU1", "ma_kho_xuat": i, "so_luong": 1} for i in range(201)]

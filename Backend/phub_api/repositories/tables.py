@@ -17,7 +17,7 @@ def wants_order_summary(name: str, user: User, keys) -> bool:
     return name == "orders" and keys is None and user.role in {"ADMIN", "NHAN_VIEN"}
 
 
-def selected_columns(name: str, user: User, include_buyer_email: bool = True, order_summary: bool = False) -> str:
+def selected_columns(name: str, user: User, include_buyer_email: bool = True, order_summary: bool = False, receipt_summary: bool = False) -> str:
     if user.role == "NHAN_VIEN" and name == "employees":
         return ",".join(EMPLOYEE_LOOKUP_FIELDS)
     if user.role == "ADMIN" and name == "warehouses":
@@ -26,8 +26,12 @@ def selected_columns(name: str, user: User, include_buyer_email: bool = True, or
              if include_buyer_email or name not in {"orders", "invoices"} or c["name"] != "email_nguoi_mua"]
     if name == "customers" and user.role == "NHAN_VIEN":
         parts.append("linked_account:TAI_KHOAN(ma_tk,trang_thai)")
+    if name == "voucher-uses" and user.role == "NHAN_VIEN":
+        parts.append("voucher_ref:VOUCHER(ma_code)")
     if order_summary:
         parts.extend(ORDER_SUMMARY_EMBEDS)
+    if receipt_summary:
+        parts.append("receipt_total_lines:CT_PHIEU_NHAP(so_luong_nhap,gia_nhap::text)")
     if user.role == "KHACH_HANG" and name in CUSTOMER_CHILDREN:
         parts.append("scope:DON_HANG!inner(ma_kh)")
     if user.role == "NHAN_VIEN" and name == "receipt-lines":
@@ -37,8 +41,8 @@ def selected_columns(name: str, user: User, include_buyer_email: bool = True, or
     return ",".join(parts)
 
 
-def scoped_query(name: str, user: User, db, search: str | None = None, include_buyer_email: bool = True, order_summary: bool = False):
-    query = db.table(RESOURCES[name].table).select(selected_columns(name, user, include_buyer_email, order_summary), count="exact")
+def scoped_query(name: str, user: User, db, search: str | None = None, include_buyer_email: bool = True, order_summary: bool = False, receipt_summary: bool = False):
+    query = db.table(RESOURCES[name].table).select(selected_columns(name, user, include_buyer_email, order_summary, receipt_summary), count="exact")
     if user.role == "KHACH_HANG":
         query = query.eq("scope.ma_kh" if name in CUSTOMER_CHILDREN else "ma_kh", user.customer_id)
     # Staff reads span all warehouses; account/role administration stays separate.
@@ -62,9 +66,10 @@ class TablesRepository:
         self.client = client
 
     def page(self, name, user, page, page_size, q, keys, order_id, filters=None):
+        receipt_summary = name == "receipts" and keys is None and user.role == "NHAN_VIEN"
         def read(summary):
             return self._read_compatible(name, lambda include_email: self._page_query(
-                name, user, page, page_size, q, keys, order_id, filters, include_email, summary))
+                name, user, page, page_size, q, keys, order_id, filters, include_email, summary, receipt_summary))
         if not wants_order_summary(name, user, keys):
             return read(False)
         try:
@@ -89,7 +94,7 @@ class TablesRepository:
                 row.setdefault("email_nguoi_mua", None)
             return result
 
-    def _page_query(self, name, user, page, page_size, q, keys, order_id, filters, include_email, order_summary=False):
+    def _page_query(self, name, user, page, page_size, q, keys, order_id, filters, include_email, order_summary=False, receipt_summary=False):
         search = None
         if q.strip():
             pattern = json.dumps(re.escape(q.strip()), ensure_ascii=False)
@@ -110,7 +115,7 @@ class TablesRepository:
             # Keep text search AND product scope in a single PostgREST boolean
             # expression; two independent OR groups must not replace each other.
             search = f"and(or({search}),or({product_filter}))" if search else product_filter
-        query = scoped_query(name, user, self.client, search, include_email, order_summary)
+        query = scoped_query(name, user, self.client, search, include_email, order_summary, receipt_summary)
         if order_id is not None:
             query = query.eq("ma_donhang", order_id)
         if keys is not None:

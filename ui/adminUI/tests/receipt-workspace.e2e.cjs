@@ -8,8 +8,9 @@ const rows = [1,2].map(id => ({ma_phieu_nhap:id,ma_phieu_code:`PN-TEST-${id}`,ma
   ngay_tao:'2026-11-30T03:00:00Z',ngay_nhap:null,trang_thai:'NHAP',nguoi_tao:'NV1',nguoi_xac_nhan:null,ghi_chu:`Phiếu ${id}`}));
 const resources = [{name:'receipts',title:'Phiếu nhập',keys:['ma_phieu_nhap'],writable:false,
   columns:Object.keys(rows[0]).map(column)}];
+let secondPrice='100.25';
 const snapshot = id => ({receipt:{...rows[id-1],supplier_name:'Nhà cung cấp thử nghiệm'},version:'a'.repeat(64),
-  lines:[{sku:`SKU-${id}`,product_name:`Sản phẩm phiếu ${id}`,quantity:3,unit_price:'100.25',unit:'Cái'},
+  lines:[{sku:`SKU-${id}`,product_name:`Sản phẩm phiếu ${id}`,quantity:3,unit_price:id===2?secondPrice:'100.25',unit:'Cái'},
     {sku:`EXTRA-${id}`,product_name:'Phụ kiện',quantity:2,unit_price:'0.10',unit:'Cái'}]});
 
 (async () => {
@@ -28,7 +29,7 @@ const snapshot = id => ({receipt:{...rows[id-1],supplier_name:'Nhà cung cấp t
       if(url.pathname.endsWith('/data/resources')) return reply(resources);
       if(url.pathname.endsWith('/data/receipts')) {
         const q=url.searchParams.get('q');
-        return reply({data:q==='empty'?[]:rows,total:q==='empty'?0:rows.length,page:1,page_size:20,filters:{}});
+        return reply({data:q==='empty'?[]:rows,total:q==='empty'?0:rows.length,page:1,page_size:20,filters:{},receipt_totals:{1:'300.95',2:secondPrice==='100.25'?'300.95':'600.95'}});
       }
       if(url.pathname.endsWith('/data/receipt-lines')) {
         const filters=JSON.parse(url.searchParams.get('filters'));
@@ -56,6 +57,14 @@ const snapshot = id => ({receipt:{...rows[id-1],supplier_name:'Nhà cung cấp t
     await panel.getByRole('heading',{name:'PN-TEST-1',exact:true}).waitFor();
     await panel.getByText('Sản phẩm phiếu 1',{exact:true}).waitFor();
     assert.match(await panel.getByLabel('Tổng thành tiền nhập hàng',{exact:true}).innerText(),/300,95/);
+    await list.getByRole('columnheader',{name:'Tổng tiền',exact:true}).waitFor();
+    for(const code of ['PN-TEST-1','PN-TEST-2']) {
+      assert.match(await list.getByRole('row').filter({hasText:code}).innerText(),/300,95/,'Totals also appear for receipts not selected yet');
+    }
+    const items=panel.getByRole('table'), total=panel.getByLabel('Tổng thành tiền nhập hàng',{exact:true});
+    assert.ok(await items.evaluate((element,label)=>Boolean(element.compareDocumentPosition(document.querySelector(`[aria-label="${label}"]`)) & Node.DOCUMENT_POSITION_FOLLOWING),'Tổng thành tiền nhập hàng'),'Receipt total follows the product detail table');
+    const itemBounds=await items.boundingBox(), totalBounds=await total.boundingBox();
+    assert.ok(totalBounds.y>=itemBounds.y+itemBounds.height,'Total is visually below product details');
     assert.equal(await panel.getByText('Giá bán theo phiếu nhập',{exact:true}).count(),0);
     await page.getByRole('link',{name:'Nhập hàng',exact:true}).first().waitFor();
     const width=page.getByRole('separator',{name:'Điều chỉnh độ rộng chi tiết phiếu nhập hàng',exact:true});
@@ -75,8 +84,11 @@ const snapshot = id => ({receipt:{...rows[id-1],supplier_name:'Nhà cung cấp t
     await panel.getByRole('alert').filter({hasText:'Lỗi tải phiếu thử nghiệm'}).waitFor();
     assert.equal(await panel.getByText('Sản phẩm phiếu 1',{exact:true}).count(),0,'Never show another receipt on failure');
     failSecond=false;
+    secondPrice='200.25'; // Another editor changed the price since the list was loaded.
     await panel.getByRole('button',{name:'Thử lại',exact:true}).click();
     await panel.getByText('Sản phẩm phiếu 2',{exact:true}).waitFor();
+    assert.match(await panel.getByLabel('Tổng thành tiền nhập hàng',{exact:true}).innerText(),/600,95/);
+    assert.match(await list.getByRole('row').filter({hasText:'PN-TEST-2'}).innerText(),/600,95/,'Fresh detail totals update the list too');
     page.once('dialog',dialog=>dialog.accept());
     await panel.getByRole('button',{name:'Xác nhận nhập kho',exact:true}).click();
     await list.locator('tr').filter({hasText:'PN-TEST-2'}).getByText('Đã nhập',{exact:true}).waitFor();
@@ -89,6 +101,9 @@ const snapshot = id => ({receipt:{...rows[id-1],supplier_name:'Nhà cung cấp t
     await page.setViewportSize({width:390,height:844});
     await panel.getByRole('heading',{name:'PN-TEST-2',exact:true}).waitFor();
     assert.equal(await width.isVisible(),false);
+    // The horizontal rail measures its new width in ResizeObserver after the viewport changes.
+    await page.waitForFunction(()=>document.documentElement.scrollWidth<=window.innerWidth+1);
+    if(process.env.PHUB_RECEIPT_MOBILE_SCREENSHOT) await page.screenshot({path:process.env.PHUB_RECEIPT_MOBILE_SCREENSHOT,fullPage:true});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Mobile page must not overflow');
     assert.deepEqual(errors,[]); assert.deepEqual(unexpected,[]);
     console.log('PASS: first selection, receipt totals, resizing, error/retry, inline confirmation, deep links and mobile layout. No database writes.');

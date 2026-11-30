@@ -1,5 +1,5 @@
 from datetime import date, datetime, timedelta, timezone
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, localcontext
 import json
 import re
 
@@ -201,6 +201,10 @@ def _embedded_name(value, field):
     return name.strip() if isinstance(name, str) and name.strip() else None
 
 
+def voucher_code(row: dict) -> str | None:
+    return _embedded_name(row.get("voucher_ref"), "ma_code")
+
+
 def order_summary(row: dict) -> dict:
     """Pop the embedded list helpers from an order row and summarise them.
 
@@ -231,6 +235,23 @@ def order_summary(row: dict) -> dict:
             "employee_id": row.get("ma_nhan_vien"), "employee_name": _embedded_name(employee, "ho_ten")}
 
 
+def receipt_total(row: dict) -> str | None:
+    lines = row.pop("receipt_total_lines", None)
+    if not isinstance(lines, list):
+        return None
+    with localcontext() as context:
+        context.prec = 50
+        total = Decimal(0)
+        for line in lines:
+            if not isinstance(line, dict):
+                return None
+            quantity, price = line.get("so_luong_nhap"), line.get("gia_nhap")
+            if type(quantity) is not int or quantity < 1 or not isinstance(price, str) or not re.fullmatch(r"\d{1,16}(?:\.\d{1,2})?", price):
+                return None
+            total += Decimal(price) * quantity
+        return f"{total:.2f}"
+
+
 class TablesService:
     def __init__(self, repository: TablesRepository, user: User):
         self.repository, self.user = repository, user
@@ -245,6 +266,11 @@ class TablesService:
             raise HTTPException(403, "Nhân viên chỉ được tra cứu tên người phụ trách chứng từ.")
         result = self.repository.page(name, self.user, page, page_size, q, keys, order_id, selection) if selection else self.repository.page(name, self.user, page, page_size, q, keys, order_id)
         body = {"data": clean(result.data), "total": result.count or 0, "page": page, "page_size": page_size}
+        if name == "voucher-uses" and self.user.role == "NHAN_VIEN":
+            for row in body["data"]:
+                if "voucher_ref" in row:
+                    row["ma_code"] = voucher_code(row)
+                    row.pop("voucher_ref", None)
         if name == "employees" and self.user.role == "NHAN_VIEN":
             body["data"] = [{field: row[field] for field in EMPLOYEE_LOOKUP_FIELDS if field in row} for row in body["data"]]
         if name == "customers" and self.user.role == "NHAN_VIEN":
@@ -265,6 +291,8 @@ class TablesService:
         # Only when the database served the embeds; otherwise the UI keeps its own lookups.
         if wants_order_summary(name, self.user, keys) and any("summary_lines" in row for row in body["data"]):
             body["order_summaries"] = {row["ma_donhang"]: order_summary(row) for row in body["data"]}
+        if name == "receipts" and keys is None and self.user.role == "NHAN_VIEN":
+            body["receipt_totals"] = {row["ma_phieu_nhap"]: receipt_total(row) for row in body["data"]}
         if filters:
             body['filters'] = json.loads(filters)
         if order_id is not None:

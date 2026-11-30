@@ -132,8 +132,11 @@ def row_schema(name: str) -> dict:
             prop = {"anyOf": [prop, {"type": "null"}]}
         prop["description"] = description
         properties[field] = prop
+    required = list(EMPLOYEE_LOOKUP_FIELDS) if name == "employees" else list(properties)
+    if name == "voucher-uses":
+        properties["ma_code"] = {"type": ["string", "null"], "description": "Mã giảm giá tra cứu theo ma_voucher; chỉ trả cho nhân viên. Null nếu không còn tìm được mã."}
     return {"type": "object", "title": f"{RESOURCES[name].table}Read", "properties": properties,
-            "required": list(EMPLOYEE_LOOKUP_FIELDS) if name == "employees" else list(properties), "additionalProperties": False, "example": row_example(name)}
+            "required": required, "additionalProperties": False, "example": row_example(name)}
 
 
 def request_schema(name: str, patch: bool) -> dict:
@@ -190,6 +193,11 @@ def add_table_paths(spec: dict) -> None:
             schemas[f"{base}Page"]["properties"]["order_summaries"] = {
                 "type": "object", "additionalProperties": summary,
                 "description": "Chỉ trả cho ADMIN/NHAN_VIEN khi đọc danh sách (không có key): tóm tắt theo ma_donhang.",
+            }
+        if name == "receipts":
+            schemas[f"{base}Page"]["properties"]["receipt_totals"] = {
+                "type": "object", "additionalProperties": {"type": ["string", "null"]},
+                "description": "Tổng số lượng × giá nhập theo ma_phieu_nhap, decimal dạng chuỗi. Chỉ trả cho NHAN_VIEN khi đọc danh sách; phiếu rỗng là 0.00, dữ liệu không hợp lệ là null.",
             }
         if resource.writable:
             schemas[f"{base}Saved"] = {"type": "object", "additionalProperties": False, "required": ["data"],
