@@ -178,6 +178,11 @@ def add_table_paths(spec: dict) -> None:
             schemas[f"{base}Page"]["properties"]["order_id"] = {
                 "type": "string", "description": "Mã đơn đã lọc chính xác; chỉ trả khi request có order_id.",
             }
+        if name == "receipts":
+            schemas[f"{base}Page"]["properties"]["receipt_totals"] = {
+                "type": "object", "description": "Tổng số lượng × giá nhập theo mã phiếu trên trang; tiền decimal dạng chuỗi.",
+                "additionalProperties": {"type": "string", "pattern": r"^\d+\.\d{2}$"},
+            }
         if name == "orders":
             item = {"type": "object", "additionalProperties": False, "required": ["sku", "name", "quantity"], "properties": {
                 "sku": {"type": ["string", "null"]}, "name": {"type": ["string", "null"]}, "quantity": {"type": "integer", "minimum": 0}}}

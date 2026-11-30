@@ -8106,6 +8106,14 @@
             "minimum": 1,
             "type": "integer"
           },
+          "receipt_totals": {
+            "additionalProperties": {
+              "pattern": "^\\d+\\.\\d{2}$",
+              "type": "string"
+            },
+            "description": "Tổng số lượng × giá nhập theo mã phiếu trên trang; tiền decimal dạng chuỗi.",
+            "type": "object"
+          },
           "total": {
             "minimum": 0,
             "type": "integer"

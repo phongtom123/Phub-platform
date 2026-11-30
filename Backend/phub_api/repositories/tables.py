@@ -61,6 +61,13 @@ class TablesRepository:
     def __init__(self, client):
         self.client = client
 
+    def receipt_lines_page(self, receipt_ids, offset, limit):
+        # IDs come only from the authorized header page, never from an unscoped scan.
+        return (self.client.table("CT_PHIEU_NHAP")
+                .select("ma_phieu_nhap,sku,so_luong_nhap,gia_nhap::text", count="exact")
+                .in_("ma_phieu_nhap", receipt_ids).order("ma_phieu_nhap").order("sku")
+                .range(offset, offset + limit - 1).execute())
+
     def page(self, name, user, page, page_size, q, keys, order_id, filters=None):
         def read(summary):
             return self._read_compatible(name, lambda include_email: self._page_query(

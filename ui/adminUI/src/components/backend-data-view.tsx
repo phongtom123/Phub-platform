@@ -24,6 +24,7 @@ import { OrderData } from "@internal/features/orders/order-data";
 import { ReceiptData } from "@internal/features/receipts/receipt-data";
 import type { OrderSummary } from "@internal/features/orders/order-presentation";
 import { InvoiceDetail } from "@internal/features/billing/invoice-detail";
+import { BillingWorkspace } from "@internal/features/billing/billing-workspace";
 import { ProductStock } from "@internal/features/products/product-stock";
 import { ProductSuppliers } from "@internal/features/products/product-suppliers";
 import { CategoryDetail } from "@internal/features/categories/category-detail";
@@ -40,7 +41,7 @@ type Column = DataColumn;
 type Resource = { name: string; title: string; keys: string[]; columns: Column[]; writable: boolean;
   draft_update_path?: string | null; draft_update_fields?: string[] | null };
 type Page = { data: Row[]; total: number; page: number; page_size: number; order_id?: string;
-  customer_accounts?: Record<string, CustomerLinkedAccount | null>; order_summaries?: Record<string, OrderSummary> };
+  customer_accounts?: Record<string, CustomerLinkedAccount | null>; order_summaries?: Record<string, OrderSummary>; receipt_totals?: Record<string, string> };
 type View = { key: string | null; edit: boolean; create: boolean; orderId: string | null };
 
 const labels: Record<string, string> = {
@@ -143,10 +144,14 @@ function GenericBackendDataView({ resource, embedded = false }: { resource: stri
   const [result, setResult] = useState<Page | null>(null);
   const initialOrderId = resource === "orders" ? orderIdFromKey(params.get("key")) : null;
   const initialReceiptId = resource === "receipts" ? receiptIdFromKey(params.get("key")) : null;
+  const initialBillingId = resource === "invoices" ? orderIdFromKey(params.get("key"))
+    : resource === "payments" && receiptIdFromKey(params.get("key")) !== null ? String(receiptIdFromKey(params.get("key"))) : null;
+  const billingWorkspace = ["invoices", "payments"].includes(resource) && !embedded && !workflowCreate && params.get("new") !== "1" && params.get("edit") !== "1" &&
+    (!params.get("key") || initialBillingId !== null);
   const receiptWorkspace = resource === "receipts" && !embedded && !workflowCreate && params.get("new") !== "1" && params.get("edit") !== "1" &&
     (!params.get("key") || initialReceiptId !== null);
   const view: View = embedded ? { key: null, edit: false, create: false, orderId: null } : {
-    key: resource === "orders" || receiptWorkspace ? null : params.get("key"), edit: resource !== "orders" && params.get("edit") === "1",
+    key: resource === "orders" || receiptWorkspace || billingWorkspace ? null : params.get("key"), edit: resource !== "orders" && params.get("edit") === "1",
     create: params.get("new") === "1", orderId: params.get("order_id"),
   };
   const [values, setValues] = useState<Record<string, string>>({});
@@ -166,17 +171,31 @@ function GenericBackendDataView({ resource, embedded = false }: { resource: stri
         : current.data.filter(row => row.ma_donhang !== saved.ma_donhang), total: current.total - (keep ? 0 : 1) };
     });
   }, [filters.trang_thai]);
-  const savedReceipt = useCallback((saved: Row) => {
+  const savedReceipt = useCallback((saved: Row, total?: string) => {
     setResult(current => {
       if (!current || !current.data.some(row => row.ma_phieu_nhap === saved.ma_phieu_nhap)) return current;
       const keep = !filters.trang_thai || saved.trang_thai === filters.trang_thai;
       const previous = current.data.find(row => row.ma_phieu_nhap === saved.ma_phieu_nhap)!;
       const merged = { ...previous, ...saved };
-      if (keep && sameAdminData(previous, merged)) return current;
+      const receiptTotals = total === undefined ? current.receipt_totals : { ...current.receipt_totals, [String(saved.ma_phieu_nhap)]: total };
+      if (keep && sameAdminData(previous, merged) && sameAdminData(current.receipt_totals, receiptTotals)) return current;
       return { ...current, data: keep ? current.data.map(row => row.ma_phieu_nhap === saved.ma_phieu_nhap ? merged : row)
-        : current.data.filter(row => row.ma_phieu_nhap !== saved.ma_phieu_nhap), total: current.total - (keep ? 0 : 1) };
+        : current.data.filter(row => row.ma_phieu_nhap !== saved.ma_phieu_nhap), total: current.total - (keep ? 0 : 1), receipt_totals: receiptTotals };
     });
   }, [filters.trang_thai]);
+  const savedBilling = useCallback((saved: Row) => {
+    const field = resource === "invoices" ? "ma_hoadon" : "ma_thanh_toan";
+    setResult(current => {
+      if (!current) return current;
+      const previous = current.data.find(row => row[field] === saved[field]);
+      if (!previous) return current;
+      const merged = { ...previous, ...saved };
+      const keep = !filters.trang_thai || String(saved.trang_thai) === filters.trang_thai;
+      if (keep && sameAdminData(previous, merged)) return current;
+      return { ...current, data: keep ? current.data.map(row => row[field] === saved[field] ? merged : row)
+        : current.data.filter(row => row[field] !== saved[field]), total: current.total - (keep ? 0 : 1) };
+    });
+  }, [resource, filters.trang_thai]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -447,8 +466,12 @@ function GenericBackendDataView({ resource, embedded = false }: { resource: stri
           related={available.filter(item => orderChildren.includes(item.name))} onRowChanged={savedOrder} onDetailOpenChange={setOrderDetailOpen} initialOrderId={initialOrderId}
           onDismissInitial={() => router.replace(dataHref("orders", { filters }))} summaries={result?.order_summaries} />
         : receiptWorkspace ? <ReceiptData rows={result?.data ?? []} version={version} initialReceiptId={initialReceiptId}
+          totals={result?.receipt_totals}
           onRowChanged={savedReceipt} onEditingChange={setInlineEditing}
           onDismissInitial={() => router.replace(dataHref("receipts", { filters }))} />
+        : billingWorkspace ? <BillingWorkspace key={resource} resource={resource as "invoices" | "payments"} rows={result?.data ?? []}
+          invoiceColumns={available.find(item => item.name === "invoices")?.columns ?? []} version={version} initialId={initialBillingId}
+          label={label} onRowChanged={savedBilling} onDismissInitial={() => router.replace(dataHref(resource, { orderId: view.orderId, filters }))} />
         : inlineEnabled ? <InlineDataTable resource={resource} rows={result?.data ?? []} columns={listColumns} keys={meta.keys}
           quickEditFields={resource === "products" ? ["ten_sp", "thuong_hieu", "gia_ban_hien_tai", "don_vi", "bao_hanh_thang", "trang_thai"] : undefined}
           editableFields={draftPath ? meta.draft_update_fields ?? [] : undefined}

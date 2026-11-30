@@ -1,5 +1,5 @@
 from datetime import date, datetime, timedelta, timezone
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, localcontext
 import json
 import re
 
@@ -231,6 +231,34 @@ def order_summary(row: dict) -> dict:
             "employee_id": row.get("ma_nhan_vien"), "employee_name": _embedded_name(employee, "ho_ten")}
 
 
+def receipt_totals(repository, headers):
+    totals = {row["ma_phieu_nhap"]: Decimal(0) for row in headers}
+    if not totals:
+        return {}
+    offset, expected, seen = 0, None, set()
+    with localcontext() as context:
+        context.prec = 50
+        while expected is None or offset < expected:
+            result = repository.receipt_lines_page(list(totals), offset, 500)
+            count, lines = result.count, result.data
+            if (type(count) is not int or not 0 <= count <= 100_000 or
+                    expected is not None and count != expected or len(lines) != min(500, count - offset)):
+                raise HTTPException(409, "Dòng phiếu nhập vừa thay đổi hoặc chưa tải đủ để tính tổng tiền. Hãy tải lại.")
+            expected = count
+            for line in lines:
+                receipt_id, sku = line.get("ma_phieu_nhap"), line.get("sku")
+                quantity, price = line.get("so_luong_nhap"), line.get("gia_nhap")
+                key = (receipt_id, sku)
+                if (type(receipt_id) is not int or receipt_id not in totals or not isinstance(sku, str) or not sku or
+                        key in seen or type(quantity) is not int or quantity < 1 or
+                        not isinstance(price, str) or not re.fullmatch(r"\d{1,16}(?:\.\d{1,2})?", price)):
+                    raise HTTPException(409, "Dữ liệu dòng phiếu nhập không hợp lệ; chưa xác định được tổng tiền.")
+                seen.add(key)
+                totals[receipt_id] += Decimal(price) * quantity
+            offset += len(lines)
+    return {str(receipt_id): format(total, ".2f") for receipt_id, total in totals.items()}
+
+
 class TablesService:
     def __init__(self, repository: TablesRepository, user: User):
         self.repository, self.user = repository, user
@@ -265,6 +293,8 @@ class TablesService:
         # Only when the database served the embeds; otherwise the UI keeps its own lookups.
         if wants_order_summary(name, self.user, keys) and any("summary_lines" in row for row in body["data"]):
             body["order_summaries"] = {row["ma_donhang"]: order_summary(row) for row in body["data"]}
+        if name == "receipts" and keys is None:
+            body["receipt_totals"] = receipt_totals(self.repository, body["data"])
         if filters:
             body['filters'] = json.loads(filters)
         if order_id is not None:
