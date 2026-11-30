@@ -22,8 +22,8 @@ import { useProductInsights } from "./use-product-insights";
 import { BarChart } from "./bar-chart";
 import { FinancialOverviewPanel } from "./financial-overview-panel";
 import {
+  PRODUCT_COLORS,
   ProductQuarterChart,
-  QUARTER_COLORS,
   QUARTERS,
   quarterStarted,
   storeQuarterTotals,
@@ -284,7 +284,14 @@ export function ProductInsightsView() {
           <span className={styles.muted}>{compactVND(cell.revenue)}</span>
         </span>
       );
-  const selectTopQuarter = (q: QuarterNumber) => quarterStarted(topYear, q) && setTopQuarter(prev => (prev === q ? null : q));
+  const selectTopQuarter = (q: QuarterNumber | null) => {
+    if (q === null) {
+      setTopQuarter(null);
+      return;
+    }
+    if (!quarterStarted(topYear, q)) return;
+    setTopQuarter(prev => (prev === q ? null : q));
+  };
   const months = report?.timeline ?? [];
   const monthTotal = {
     quantity: months.reduce((s, m) => s + m.items_sold, 0),
@@ -446,7 +453,6 @@ export function ProductInsightsView() {
       {/* 1. Top 10 sản phẩm theo quý / theo khoảng tháng */}
       <Pair
         index={1}
-        wideLeft={!topHasMonth}
         icon={<Calendar size={18} color="#14a800" />}
         title={topHasMonth ? `Top 10 sản phẩm · ${topScopeLabel}` : `Top 10 sản phẩm theo quý · năm ${topYear}`}
         chartTools={
@@ -542,7 +548,7 @@ export function ProductInsightsView() {
                         className={`${styles.thButton} ${topQuarter === q ? styles.thButtonActive : ""}`}
                         title={quarterStarted(topYear, q) ? `Chỉ xem Quý ${q}/${topYear} ở mục 1` : `Quý ${q}/${topYear} chưa bắt đầu`}
                         onClick={() => selectTopQuarter(q)}>
-                        <span className={styles.legendDot} style={{ backgroundColor: QUARTER_COLORS[q] }} />Quý {q}
+                        Quý {q}
                       </button>
                     </th>
                   ))}
@@ -563,6 +569,11 @@ export function ProductInsightsView() {
                       <td>
                         <div className={styles.rankProductCell}>
                           <span className={`${styles.rankBadge} ${rankClass}`}>{index + 1}</span>
+                          <span
+                            className={styles.productColorDot}
+                            style={{ backgroundColor: PRODUCT_COLORS[index % PRODUCT_COLORS.length] }}
+                            aria-hidden="true"
+                          />
                           <div className={styles.rankProductInfo}>
                             <strong className={styles.truncate} title={`${row.product.name} (${row.product.sku})`}>{row.product.name}</strong>
                             <small className={`${styles.muted} ${styles.truncate}`}>{row.product.sku} · {row.product.category_name}</small>
