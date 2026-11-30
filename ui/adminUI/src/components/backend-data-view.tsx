@@ -10,6 +10,7 @@ import { ProductGalleryEditor, type GalleryEditorHandle } from "@internal/featur
 import { ProductGalleryPreview } from "@internal/features/forms/product-gallery-preview";
 import { PromotionBannerEditor, PromotionBannerPreview, type BannerEditorHandle } from "@internal/features/forms/promotion-banner";
 import { PromotionVouchers } from "@internal/features/promotions/promotion-vouchers";
+import { PromotionWorkspace } from "@internal/features/promotions/promotion-workspace";
 import { PromotionRuleDetails, PromotionRuleForm } from "@internal/features/promotions/promotion-rule-form";
 import { InlineDataTable } from "@internal/features/tables/inline-data-table";
 import { ScrollableTable } from "@internal/features/tables/scrollable-table";
@@ -121,6 +122,7 @@ function receiptIdFromKey(key: string | null): number | null {
 export default function BackendDataView(props: { resource: string; embedded?: boolean }) {
   const params = useSearchParams();
   const key = params.get("key");
+  if (props.resource === "promotions") return <PromotionWorkspace />;
   if (props.resource === "customers" && !props.embedded && key && params.get("new") !== "1") {
     return <CustomerDetail key={key} recordKey={key} editMode={params.get("edit") === "1"} />;
   }

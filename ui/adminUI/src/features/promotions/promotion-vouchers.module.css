@@ -1,4 +1,5 @@
 .card { min-width: 0; margin-top: 24px; padding: 24px; border: 1px solid #e0e5dc; border-radius: 10px; background: #fff; }
+.embedded.embedded { margin-top: 0; }
 .header, .actions, .pagination { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .header { justify-content: space-between; margin-bottom: 16px; }
 .header h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 20px; }

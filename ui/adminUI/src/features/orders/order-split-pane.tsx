@@ -3,21 +3,19 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import styles from "./order-drawer.module.css";
 
-const WIDTH_KEY = "phub-order-detail-right-width-v1";
-const HEIGHT_KEY = "phub-order-workspace-height-v1";
-const DEFAULT_WIDTH = 70;
 const MIN_WIDTH = 40;
 const MAX_WIDTH = 82;
 const MIN_HEIGHT = 320;
 const MAX_HEIGHT = 2400;
 const clamp = (width: number) => Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, width));
 
-/** Store only the layout preference; order data stays in the session cache. */
-export function OrderSplitPane({ detail, list, entityLabel = "đơn hàng", storageKey }: {
-  detail: ReactNode; list: ReactNode; entityLabel?: string; storageKey?: string;
+/** Store only layout preferences; record data stays in the session cache. */
+export function OrderSplitPane({ detail, list, entityLabel = "đơn hàng", storageKey, preferenceKey = storageKey ?? "order", noun = entityLabel, listLabel = `Danh sách ${noun}`, defaultWidth = 70, className = "" }: {
+  detail: ReactNode; list: ReactNode; entityLabel?: string; storageKey?: string; preferenceKey?: string; noun?: string; listLabel?: string; defaultWidth?: number; className?: string;
 }) {
-  const widthKey = storageKey ? `phub-${storageKey}-detail-right-width-v1` : WIDTH_KEY;
-  const heightKey = storageKey ? `phub-${storageKey}-workspace-height-v1` : HEIGHT_KEY;
+  const WIDTH_KEY = `phub-${preferenceKey}-detail-right-width-v1`;
+  const HEIGHT_KEY = `phub-${preferenceKey}-workspace-height-v1`;
+  const DEFAULT_WIDTH = defaultWidth;
   const root = useRef<HTMLDivElement>(null);
   const id = useId();
   const [width, setWidth] = useState(DEFAULT_WIDTH);
@@ -31,13 +29,13 @@ export function OrderSplitPane({ detail, list, entityLabel = "đơn hàng", stor
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(widthKey);
+      const saved = localStorage.getItem(WIDTH_KEY);
       const value = saved === null ? DEFAULT_WIDTH : Number(saved);
       if (Number.isFinite(value)) { currentWidth.current = clamp(value); setWidth(clamp(value)); }
-      const savedHeight = localStorage.getItem(heightKey);
+      const savedHeight = localStorage.getItem(HEIGHT_KEY);
       if (savedHeight !== null && Number.isFinite(Number(savedHeight))) updateHeight(Number(savedHeight));
     } catch { /* The splitter still works when storage is unavailable. */ }
-  }, [widthKey, heightKey]);
+  }, [WIDTH_KEY, HEIGHT_KEY, DEFAULT_WIDTH]);
 
   useEffect(() => {
     const element = root.current;
@@ -53,7 +51,7 @@ export function OrderSplitPane({ detail, list, entityLabel = "đơn hàng", stor
     currentWidth.current = next;
     setWidth(next);
     if (persist) {
-      try { localStorage.setItem(widthKey, String(next)); } catch { /* Optional preference. */ }
+      try { localStorage.setItem(WIDTH_KEY, String(next)); } catch { /* Optional preference. */ }
     }
   }
 
@@ -62,16 +60,16 @@ export function OrderSplitPane({ detail, list, entityLabel = "đơn hàng", stor
     currentHeight.current = next; setHeight(next);
     if (persist) {
       try {
-        if (next === null) localStorage.removeItem(heightKey);
-        else localStorage.setItem(heightKey, String(next));
+        if (next === null) localStorage.removeItem(HEIGHT_KEY);
+        else localStorage.setItem(HEIGHT_KEY, String(next));
       } catch { /* Optional preference. */ }
     }
   }
 
-  return <div ref={root} id={`${id}-workspace`} className={`${styles.workspace}${dragging ? ` ${styles.resizing}` : heightDragging ? ` ${styles.heightResizing}` : ""}`}
+  return <div ref={root} id={`${id}-workspace`} className={`${styles.workspace} ${className}${dragging ? ` ${styles.resizing}` : heightDragging ? ` ${styles.heightResizing}` : ""}`}
     style={{ "--order-pane-width": `${width}%`, "--order-workspace-height": height === null ? undefined : `${height}px` } as CSSProperties}>
-    <section className={styles.listPane} aria-label={`Danh sách ${entityLabel}`}>{list}</section>
-    <div className={styles.splitter} role="separator" tabIndex={0} aria-label={`Điều chỉnh độ rộng chi tiết ${entityLabel}`}
+    <section className={styles.listPane} aria-label={listLabel}>{list}</section>
+    <div className={styles.splitter} role="separator" tabIndex={0} aria-label={`Điều chỉnh độ rộng chi tiết ${noun}`}
       aria-orientation="vertical" aria-controls={id} aria-valuemin={MIN_WIDTH} aria-valuemax={MAX_WIDTH}
       aria-valuenow={Math.round(width)} aria-valuetext={`${Math.round(width)}% chiều rộng`}
       title="Kéo để chỉnh độ rộng. Phím trái/phải để điều chỉnh, nhấp đúp để đặt lại."
@@ -102,7 +100,7 @@ export function OrderSplitPane({ detail, list, entityLabel = "đơn hàng", stor
         event.preventDefault(); update(next, true);
       }}><span aria-hidden="true" /></div>
     <div id={id} className={styles.detailPane}>{detail}</div>
-    <div className={styles.heightSplitter} role="separator" tabIndex={0} aria-label={`Điều chỉnh chiều cao khung ${entityLabel}`}
+    <div className={styles.heightSplitter} role="separator" tabIndex={0} aria-label={`Điều chỉnh chiều cao khung ${noun}`}
       aria-orientation="horizontal" aria-controls={`${id}-workspace`} aria-valuemin={MIN_HEIGHT} aria-valuemax={MAX_HEIGHT}
       aria-valuenow={height ?? measuredHeight} aria-valuetext={`${height ?? measuredHeight} pixel`}
       title="Kéo lên/xuống để chỉnh chiều cao. Nhấp đúp để về chiều cao tự động."

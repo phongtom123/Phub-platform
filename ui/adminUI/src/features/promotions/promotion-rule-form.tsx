@@ -8,6 +8,8 @@ import type { DataRow } from "@internal/lib/inline-table-data";
 import { ReferenceInput } from "../operations/reference-input";
 import { PromotionSpendingPeriod } from "./promotion-spending-period";
 import { spendingPeriodDefaults, spendingPeriodLabel } from "@internal/lib/promotion-period";
+import { useOutsideCancel } from "./use-outside-cancel";
+import { PromotionCustomerPicker, PromotionProductPicker } from "./promotion-target-picker";
 import styles from "./promotion-rule-form.module.css";
 
 type Rule = { voucher: DataRow; product_skus: string[]; customer_ids: string[]; tier_ids: string[] };
@@ -30,7 +32,7 @@ async function requestRule(path: string, options?: RequestInit): Promise<Rule> {
 }
 
 function TargetList({ field, values, onChange, disabled, noun }: {
-  field: "sku" | "ma_kh" | "ma_hang"; values: string[]; onChange: (values: string[]) => void; disabled: boolean; noun: string;
+  field: "ma_hang"; values: string[]; onChange: (values: string[]) => void; disabled: boolean; noun: string;
 }) {
   const [names, setNames] = useState<Record<string, string>>({});
   return <div className={styles.targets}>
@@ -75,15 +77,17 @@ export function PromotionRuleDetails({ voucherId }: { voucherId: number }) {
   </section>;
 }
 
-export function PromotionRuleForm({ voucherId, promotionId, onSaved }: {
-  voucherId?: number; promotionId?: number; onSaved: (row: DataRow) => void;
+export function PromotionRuleForm({ voucherId, promotionId, onSaved, onCancel, embedded = false, initialValues }: {
+  voucherId?: number; promotionId?: number; onSaved: (row: DataRow) => void; onCancel?: () => void; embedded?: boolean; initialValues?: DataRow;
 }) {
-  const [rule, setRule] = useState<Rule>({ voucher: { ...defaults, ma_ctkm: promotionId ?? "" }, product_skus: [], customer_ids: [], tier_ids: [] });
+  const [rule, setRule] = useState<Rule>({ voucher: { ...defaults, ...initialValues, ma_ctkm: promotionId ?? "" }, product_skus: [], customer_ids: [], tier_ids: [] });
   const [loading, setLoading] = useState(Boolean(voucherId));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
   const write = useRef<AbortController | null>(null);
+  const form = useRef<HTMLDivElement>(null);
+  useOutsideCancel(form, embedded && Boolean(onCancel) && !saving, () => onCancel?.());
   const savedId = useRef(voucherId);
   useEffect(() => () => write.current?.abort(), []);
   useEffect(() => {
@@ -106,6 +110,7 @@ export function PromotionRuleForm({ voucherId, promotionId, onSaved }: {
     const controller = new AbortController(); write.current = controller;
     try {
       const voucher = Object.fromEntries(Object.keys(defaults).map(key => [key, v[key] ?? defaults[key]]));
+      if (embedded && promotionId) voucher.ma_ctkm = promotionId;
       if (voucher.kieu_ky_xet_hang === "KHUNG_GIO" && typeof voucher.gio_xet_hang_tu === "string" &&
           typeof voucher.gio_xet_hang_den === "string" && voucher.gio_xet_hang_den <= voucher.gio_xet_hang_tu) {
         throw new Error("Giờ kết thúc phải sau giờ bắt đầu trong cùng ngày.");
@@ -124,15 +129,15 @@ export function PromotionRuleForm({ voucherId, promotionId, onSaved }: {
     } catch (cause) { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Không lưu được quy tắc."); }
     finally { if (!controller.signal.aborted) setSaving(false); }
   }
-  if (loading) return <p role="status">Đang tải quy tắc khuyến mãi…</p>;
-  if (voucherId && !rule.voucher.ma_voucher) return <p className="live-error" role="alert">{error} <button onClick={() => setRevision(n => n + 1)}>Thử lại</button></p>;
-  return <form className={styles.form} onSubmit={save}>
+  if (loading) return <div ref={form}><p role="status">Đang tải quy tắc khuyến mãi…</p></div>;
+  if (voucherId && !rule.voucher.ma_voucher) return <div ref={form}><p className="live-error" role="alert">{error} <button onClick={() => setRevision(n => n + 1)}>Thử lại</button></p></div>;
+  return <div ref={form}><form className={styles.form} onSubmit={save}>
     <p className={styles.intro}>Một quy tắc có thể kết hợp hóa đơn, mức tiền, sản phẩm và đối tượng khách. Mỗi đơn chọn một mã khuyến mãi.</p>
     {error && <p className="live-error" role="alert">{error}</p>}
     <fieldset disabled={saving}>
       <legend>Chương trình và mức giảm</legend>
       <div className={styles.grid}>
-        <label>Chương trình *<ReferenceInput field="ma_ctkm" label="Chọn chương trình" required value={String(v.ma_ctkm ?? "")} onChange={value => change("ma_ctkm", Number(value) || "")} /></label>
+        {!embedded && <label>Chương trình *<ReferenceInput field="ma_ctkm" label="Chọn chương trình" required value={String(v.ma_ctkm ?? "")} onChange={value => change("ma_ctkm", Number(value) || "")} /></label>}
         <label>Mã giảm giá *<input required maxLength={100} value={String(v.ma_code)} onChange={event => change("ma_code", event.target.value)} /></label>
         <label>Cách giảm<select value={String(v.loai_giam)} onChange={event => { change("loai_giam", event.target.value); if (event.target.value === "SO_TIEN") change("giam_toi_da", null); }}><option value="PHAN_TRAM">Phần trăm</option><option value="SO_TIEN">Số tiền cố định</option></select></label>
         <label>Giá trị giảm *<input required inputMode="decimal" value={String(v.gia_tri_giam)} onChange={event => change("gia_tri_giam", event.target.value)} /></label>
@@ -150,7 +155,7 @@ export function PromotionRuleForm({ voucherId, promotionId, onSaved }: {
         <label>Tiền hàng phù hợp tối thiểu (đ)<input required inputMode="decimal" value={String(v.gia_tri_don_toi_thieu)} onChange={event => change("gia_tri_don_toi_thieu", event.target.value)} /></label>
       </div>
       <p>Điều kiện tiền và phần giảm chỉ tính trên sản phẩm trong phạm vi, trước VAT.</p>
-      {v.pham_vi_san_pham === "SAN_PHAM" && <TargetList field="sku" noun="sản phẩm" values={rule.product_skus} disabled={saving} onChange={product_skus => setRule(current => ({ ...current, product_skus }))} />}
+      {v.pham_vi_san_pham === "SAN_PHAM" && <PromotionProductPicker values={rule.product_skus} disabled={saving} onChange={product_skus => setRule(current => ({ ...current, product_skus }))} />}
     </fieldset>
     <fieldset disabled={saving}>
       <legend>Đối tượng khách hàng</legend>
@@ -161,7 +166,7 @@ export function PromotionRuleForm({ voucherId, promotionId, onSaved }: {
         <TargetList field="ma_hang" noun="hạng khách" values={rule.tier_ids} disabled={saving} onChange={tier_ids => setRule(current => ({ ...current, tier_ids }))} />
         <Link href={dataHref("customer-tiers")}>Quản lý hạng và ngưỡng chi tiêu</Link>
       </>}
-      {targeted === "CA_NHAN" && <><p>Chỉ tài khoản của khách được chọn mới dùng được mã này.</p><TargetList field="ma_kh" noun="khách hàng" values={rule.customer_ids} disabled={saving} onChange={customer_ids => setRule(current => ({ ...current, customer_ids }))} /></>}
+      {targeted === "CA_NHAN" && <><p>Chỉ tài khoản của khách được chọn mới dùng được mã này.</p><PromotionCustomerPicker values={rule.customer_ids} disabled={saving} onChange={customer_ids => setRule(current => ({ ...current, customer_ids }))} /></>}
     </fieldset>
     <fieldset disabled={saving}>
       <legend>Giới hạn lượt</legend>
@@ -170,6 +175,6 @@ export function PromotionRuleForm({ voucherId, promotionId, onSaved }: {
         <label>Lượt tối đa mỗi khách<input required type="number" min={1} step={1} value={String(v.gioi_han_moi_khach)} onChange={event => change("gioi_han_moi_khach", Number(event.target.value))} /></label>
       </div><p>Hủy đơn không hoàn lại lượt khuyến mãi đã dùng. Thời hạn áp dụng theo chương trình.</p>
     </fieldset>
-    <div className={styles.actions}><button className="live-primary" disabled={saving}>{saving ? "Đang lưu…" : "Lưu quy tắc"}</button><Link href={dataHref("promotions", { key: JSON.stringify([Number(v.ma_ctkm) || promotionId]) })}>Về chương trình</Link></div>
-  </form>;
+    <div className={styles.actions}><button className="live-primary" disabled={saving}>{saving ? "Đang lưu…" : "Lưu quy tắc"}</button>{onCancel ? <button type="button" disabled={saving} onClick={onCancel}>Hủy quy tắc</button> : <Link href={dataHref("promotions", { key: JSON.stringify([Number(v.ma_ctkm) || promotionId]) })}>Về chương trình</Link>}</div>
+  </form></div>;
 }

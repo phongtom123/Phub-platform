@@ -104,6 +104,12 @@ class TablesRepository:
                 supplier_id = int(q.strip())
                 if -(2**31) <= supplier_id < 2**31:
                     search = ",".join(filter(None, (search, f"ma_ncc.eq.{supplier_id}")))
+        promotion_scope = next((value for _, operator, value in filters or [] if operator == "promotion_scope"), None)
+        if name == "vouchers" and promotion_scope == "SAN_PHAM":
+            product_filter = "pham_vi_san_pham.eq.SAN_PHAM,ma_loai_sp_ap_dung.not.is.null"
+            # Keep text search AND product scope in a single PostgREST boolean
+            # expression; two independent OR groups must not replace each other.
+            search = f"and(or({search}),or({product_filter}))" if search else product_filter
         query = scoped_query(name, user, self.client, search, include_email, order_summary)
         if order_id is not None:
             query = query.eq("ma_donhang", order_id)
@@ -112,7 +118,12 @@ class TablesRepository:
         if name == "customers" and keys is None and not any(operator == "archive" for _, operator, _ in filters or []):
             query = query.is_("luu_tru_luc", "null")
         for field, operator, value in filters or []:
-            if operator == "archive":
+            if operator == "promotion_scope":
+                if value == "HOA_DON":
+                    query = query.eq("pham_vi_san_pham", "THEO_LOAI").is_("ma_loai_sp_ap_dung", "null")
+                elif value == "KHACH_HANG":
+                    query = query.in_("doi_tuong_ap_dung", ["HANG_KHACH", "CA_NHAN"])
+            elif operator == "archive":
                 if value == "ACTIVE":
                     query = query.is_(field, "null")
                 elif value == "ARCHIVED":

@@ -577,3 +577,39 @@ Kiểm thử với HTTP fixtures, không ghi dữ liệu thật:
 `node tests/order-detail-format.test.cjs`, `node tests/order-financial-summary.e2e.cjs`
 và `node tests/order-navigation.e2e.cjs` (đặt `PHUB_ADMIN_TEST_URL` theo port admin
 cho các bài E2E).
+
+## Khuyến mãi một trang và tab voucher
+
+Cổng nhân viên dùng `/data/promotions` (local: `http://localhost:3002/data/promotions`).
+Danh sách bên trái chỉ gồm mã chương trình, tên và trạng thái. Khung bên phải
+có tab Thông tin chương trình, Tất cả voucher, Hóa đơn, Sản phẩm và Khách hàng;
+thêm/sửa ngay trong khung, kéo chỉnh được cả chiều rộng và chiều cao.
+
+Khi thêm chương trình hoặc thêm/chỉnh sửa quy tắc, bấm ngoài khung chi tiết sẽ hủy phần
+đang nhập; lần bấm đó không kích hoạt nút/dòng ở phía sau. Bấm tab đang mờ cũng
+hủy form đang mở, không chuyển tab bằng lần bấm đó. Bấm trong nội dung khung
+hoặc kéo thanh resize vẫn giữ nội dung. Không hủy bằng cách bấm ngoài khi đang lưu.
+
+Các tab phạm vi đọc `/api/data/vouchers` với `filters.ma_ctkm` và
+`filters.pham_vi_khuyen_mai` (`HOA_DON`, `SAN_PHAM`, `KHACH_HANG`). Backend lọc
+trước khi đếm và phân trang: Hóa đơn là toàn hóa đơn; Sản phẩm gồm theo loại
+hoặc các SKU được chọn; Khách hàng gồm hạng khách hoặc khách được chỉ định.
+Voucher kết hợp điều kiện có thể xuất hiện ở nhiều tab. Cần backend cùng phiên
+bản để dùng bộ lọc mới; không cần migration database.
+
+Với khách hàng chỉ định, nút ba chấm cạnh ô tên mở khung tìm theo tên, mã khách
+hoặc số điện thoại. Kết quả có mã và số điện thoại để phân biệt người trùng tên;
+khách đã chọn được hiển thị tên khi mở lại voucher. Đóng khung tìm bằng nút X,
+Escape hoặc bấm nền vẫn giữ quy tắc đang nhập. Chỉ lưu lựa chọn khi lưu quy tắc.
+
+Phạm vi Các sản phẩm được chọn dùng cùng kiểu nút ba chấm và khung tìm kiếm,
+tìm theo tên, mã sản phẩm hoặc SKU. Sản phẩm đã chọn hiển thị tên và SKU, có thể
+bỏ từng mục. Quy tắc lưu SKU; khi mở lại, tên được tải bằng bộ lọc SKU chính xác.
+
+Kiểm tra bằng browser fixtures, không ghi dữ liệu thật:
+`node tests/promotion-workspace.e2e.cjs` (đặt `PHUB_STAFF_TEST_URL` nếu đổi cổng,
+`PHUB_PLAYWRIGHT_MODULE` và `PHUB_CHROMIUM_EXECUTABLE` nếu dùng công cụ riêng).
+Khung chọn khách: `node tests/promotion-customer-picker.e2e.cjs`, dùng cùng biến
+môi trường, kiểm tra tìm/chọn/lưu đúng mã khách trên desktop và điện thoại.
+Khung chọn sản phẩm: `node tests/promotion-product-picker.e2e.cjs`, dùng cùng
+biến môi trường, kiểm tra tìm/chọn/bỏ/lưu đúng SKU và mở lại trên hai kích thước.
