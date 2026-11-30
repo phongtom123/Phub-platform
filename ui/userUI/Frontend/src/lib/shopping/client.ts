@@ -425,6 +425,10 @@ export function validateVouchers(value: unknown): CustomerVouchers {
     if (typeof item.code !== 'string' || !item.code.trim() || item.code.length > 100 || codes.has(item.code)) invalid();
     codes.add(item.code);
     if (item.category_id !== undefined && ![null, 'L_LINHKIEN', 'L_DESKTOP'].includes(item.category_id as null | string)) invalid();
+      if (item.product_skus != null && (!Array.isArray(item.product_skus) || item.product_skus.length > 100 ||
+          item.product_skus.some((sku: unknown) => typeof sku !== 'string' || !sku.trim() || sku.length > 100) ||
+          new Set(item.product_skus).size !== item.product_skus.length)) invalid();
+      if (item.audience_label != null && (typeof item.audience_label !== 'string' || item.audience_label.length > 200)) invalid();
     if (!['SO_TIEN', 'PHAN_TRAM'].includes(String(item.discount_type))) invalid();
     amount(item.discount_value); amount(item.minimum_order);
     if (item.maximum_discount !== null) amount(item.maximum_discount);

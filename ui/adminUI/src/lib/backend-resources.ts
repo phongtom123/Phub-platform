@@ -15,5 +15,6 @@ export function resourceModule(resource: string): ModuleKey {
   if (resource === "receipt-lines") return "receipts";
   if (resource === "transfer-lines") return "transfers";
   if (resource === "voucher-uses") return "vouchers";
+  if (resource === "customer-tiers") return "promotions";
   return "dashboard";
 }

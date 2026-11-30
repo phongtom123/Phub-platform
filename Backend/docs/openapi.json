@@ -3662,6 +3662,17 @@
       "CustomerVoucher": {
         "additionalProperties": false,
         "properties": {
+          "audience_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience Label"
+          },
           "category_id": {
             "anyOf": [
               {
@@ -3716,6 +3727,21 @@
             "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,16}|(?=[\\d.]{1,19}0*$)\\d{0,16}\\.\\d{0,2}0*$)",
             "title": "Minimum Order",
             "type": "string"
+          },
+          "product_skus": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Skus"
           },
           "starts_at": {
             "title": "Starts At",
@@ -4563,6 +4589,188 @@
           "percentage"
         ],
         "title": "GenderItem",
+        "type": "object"
+      },
+      "HANG_KHACH_HANGCreate": {
+        "additionalProperties": false,
+        "example": {
+          "chi_tieu_toi_thieu": "20000000.00",
+          "ma_hang": "VIP",
+          "ten_hang": "Khách VIP",
+          "trang_thai": 1
+        },
+        "properties": {
+          "chi_tieu_toi_thieu": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,16}|(?=[\\d.]{1,19}0*$)\\d{0,16}\\.\\d{0,2}0*$)",
+                "type": "string"
+              }
+            ],
+            "default": "0",
+            "description": "chi_tieu_toi_thieu · nhận chuỗi decimal hoặc JSON number; response trả chuỗi",
+            "title": "Chi Tieu Toi Thieu"
+          },
+          "ma_hang": {
+            "description": "ma_hang",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Ma Hang",
+            "type": "string"
+          },
+          "ten_hang": {
+            "description": "ten_hang",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Ten Hang",
+            "type": "string"
+          },
+          "trang_thai": {
+            "default": 1,
+            "description": "trang_thai",
+            "enum": [
+              0,
+              1,
+              2
+            ],
+            "title": "Trang Thai",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ma_hang",
+          "ten_hang"
+        ],
+        "title": "HANG_KHACH_HANGCreate",
+        "type": "object"
+      },
+      "HANG_KHACH_HANGPage": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/HANG_KHACH_HANGRead"
+            },
+            "type": "array"
+          },
+          "page": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page_size": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "data",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "type": "object"
+      },
+      "HANG_KHACH_HANGRead": {
+        "additionalProperties": false,
+        "example": {
+          "chi_tieu_toi_thieu": "20000000.00",
+          "ma_hang": "VIP",
+          "ten_hang": "Khách VIP",
+          "trang_thai": 1
+        },
+        "properties": {
+          "chi_tieu_toi_thieu": {
+            "description": "chi_tieu_toi_thieu · chuỗi decimal, không phải JSON number",
+            "pattern": "^-?\\d+(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "ma_hang": {
+            "description": "ma_hang",
+            "type": "string"
+          },
+          "ten_hang": {
+            "description": "ten_hang",
+            "type": "string"
+          },
+          "trang_thai": {
+            "description": "trang_thai",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ma_hang",
+          "ten_hang",
+          "chi_tieu_toi_thieu",
+          "trang_thai"
+        ],
+        "title": "HANG_KHACH_HANGRead",
+        "type": "object"
+      },
+      "HANG_KHACH_HANGSaved": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/HANG_KHACH_HANGRead"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "HANG_KHACH_HANGUpdate": {
+        "additionalProperties": false,
+        "description": "Chỉ gửi trường cần đổi; bỏ password nếu giữ nguyên. Không nhận PK/SKU/trường server tự gán.",
+        "example": {
+          "ten_hang": "Khách VIP"
+        },
+        "minProperties": 1,
+        "properties": {
+          "chi_tieu_toi_thieu": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,16}|(?=[\\d.]{1,19}0*$)\\d{0,16}\\.\\d{0,2}0*$)",
+                "type": "string"
+              }
+            ],
+            "description": "chi_tieu_toi_thieu · nhận chuỗi decimal hoặc JSON number; response trả chuỗi",
+            "title": "Chi Tieu Toi Thieu"
+          },
+          "ten_hang": {
+            "description": "ten_hang",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Ten Hang",
+            "type": "string"
+          },
+          "trang_thai": {
+            "description": "trang_thai",
+            "enum": [
+              0,
+              1,
+              2
+            ],
+            "title": "Trang Thai",
+            "type": "integer"
+          }
+        },
+        "title": "HANG_KHACH_HANGUpdate",
         "type": "object"
       },
       "HOA_DONPage": {
@@ -9280,6 +9488,51 @@
         "title": "ProductWarehouseStat",
         "type": "object"
       },
+      "PromotionRuleSave": {
+        "additionalProperties": false,
+        "properties": {
+          "customer_ids": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Customer Ids",
+            "type": "array"
+          },
+          "product_skus": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Product Skus",
+            "type": "array"
+          },
+          "tier_ids": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Tier Ids",
+            "type": "array"
+          },
+          "voucher": {
+            "additionalProperties": true,
+            "title": "Voucher",
+            "type": "object"
+          }
+        },
+        "required": [
+          "voucher"
+        ],
+        "title": "PromotionRuleSave",
+        "type": "object"
+      },
       "PublicReview": {
         "properties": {
           "author": {
@@ -10414,6 +10667,7 @@
           "payments",
           "promotions",
           "vouchers",
+          "customer-tiers",
           "voucher-uses"
         ],
         "title": "ResourceName",
@@ -13853,18 +14107,39 @@
       "VOUCHERCreate": {
         "additionalProperties": false,
         "example": {
+          "doi_tuong_ap_dung": "TAT_CA",
           "gia_tri_don_toi_thieu": "1000000.00",
           "gia_tri_giam": "10.00",
           "giam_toi_da": "50000.00",
+          "gio_xet_hang_den": null,
+          "gio_xet_hang_tu": null,
           "gioi_han_moi_khach": 1,
           "gioi_han_tong_luot": 100,
+          "kieu_ky_xet_hang": "GAN_NHAT",
           "loai_giam": "PHAN_TRAM",
           "ma_code": "PC10",
           "ma_ctkm": 1,
           "ma_loai_sp_ap_dung": null,
-          "trang_thai": "HOAT_DONG"
+          "pham_vi_san_pham": "THEO_LOAI",
+          "so_thang_xet_hang": null,
+          "trang_thai": "HOAT_DONG",
+          "xet_hang_den_luc": null,
+          "xet_hang_tu_luc": null
         },
         "properties": {
+          "doi_tuong_ap_dung": {
+            "default": "TAT_CA",
+            "description": "doi_tuong_ap_dung",
+            "enum": [
+              "TAT_CA",
+              "HANG_KHACH",
+              "CA_NHAN"
+            ],
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Doi Tuong Ap Dung",
+            "type": "string"
+          },
           "gia_tri_don_toi_thieu": {
             "anyOf": [
               {
@@ -13912,6 +14187,36 @@
             "description": "giam_toi_da · nhận chuỗi decimal hoặc JSON number; response trả chuỗi",
             "title": "Giam Toi Da"
           },
+          "gio_xet_hang_den": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "gio_xet_hang_den",
+            "title": "Gio Xet Hang Den"
+          },
+          "gio_xet_hang_tu": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "gio_xet_hang_tu",
+            "title": "Gio Xet Hang Tu"
+          },
           "gioi_han_moi_khach": {
             "default": 1,
             "description": "gioi_han_moi_khach",
@@ -13932,6 +14237,21 @@
             "default": null,
             "description": "gioi_han_tong_luot",
             "title": "Gioi Han Tong Luot"
+          },
+          "kieu_ky_xet_hang": {
+            "default": "GAN_NHAT",
+            "description": "kieu_ky_xet_hang",
+            "enum": [
+              "GAN_NHAT",
+              "QUY",
+              "THANG",
+              "NGAY",
+              "KHUNG_GIO"
+            ],
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Kieu Ky Xet Hang",
+            "type": "string"
           },
           "loai_giam": {
             "description": "loai_giam",
@@ -13976,6 +14296,31 @@
             ],
             "title": "Ma Loai Sp Ap Dung"
           },
+          "pham_vi_san_pham": {
+            "default": "THEO_LOAI",
+            "description": "pham_vi_san_pham",
+            "enum": [
+              "THEO_LOAI",
+              "SAN_PHAM"
+            ],
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Pham Vi San Pham",
+            "type": "string"
+          },
+          "so_thang_xet_hang": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "so_thang_xet_hang",
+            "title": "So Thang Xet Hang"
+          },
           "trang_thai": {
             "default": "HOAT_DONG",
             "description": "trang_thai",
@@ -13987,6 +14332,34 @@
             "minLength": 1,
             "title": "Trang Thai",
             "type": "string"
+          },
+          "xet_hang_den_luc": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "xet_hang_den_luc",
+            "title": "Xet Hang Den Luc"
+          },
+          "xet_hang_tu_luc": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "xet_hang_tu_luc",
+            "title": "Xet Hang Tu Luc"
           }
         },
         "required": [
@@ -14032,20 +14405,32 @@
       "VOUCHERRead": {
         "additionalProperties": false,
         "example": {
+          "doi_tuong_ap_dung": "TAT_CA",
           "gia_tri_don_toi_thieu": "1000000.00",
           "gia_tri_giam": "10.00",
           "giam_toi_da": "50000.00",
+          "gio_xet_hang_den": null,
+          "gio_xet_hang_tu": null,
           "gioi_han_moi_khach": 1,
           "gioi_han_tong_luot": 100,
+          "kieu_ky_xet_hang": "GAN_NHAT",
           "loai_giam": "PHAN_TRAM",
           "ma_code": "PC10",
           "ma_ctkm": 1,
           "ma_loai_sp_ap_dung": null,
           "ma_voucher": 1,
           "ngay_tao": "2026-10-05T08:00:00+07:00",
-          "trang_thai": "HOAT_DONG"
+          "pham_vi_san_pham": "THEO_LOAI",
+          "so_thang_xet_hang": null,
+          "trang_thai": "HOAT_DONG",
+          "xet_hang_den_luc": null,
+          "xet_hang_tu_luc": null
         },
         "properties": {
+          "doi_tuong_ap_dung": {
+            "description": "doi_tuong_ap_dung",
+            "type": "string"
+          },
           "gia_tri_don_toi_thieu": {
             "description": "gia_tri_don_toi_thieu · chuỗi decimal, không phải JSON number",
             "pattern": "^-?\\d+(\\.\\d{1,2})?$",
@@ -14068,6 +14453,28 @@
             ],
             "description": "giam_toi_da · chuỗi decimal, không phải JSON number"
           },
+          "gio_xet_hang_den": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "gio_xet_hang_den"
+          },
+          "gio_xet_hang_tu": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "gio_xet_hang_tu"
+          },
           "gioi_han_moi_khach": {
             "description": "gioi_han_moi_khach",
             "type": "integer"
@@ -14082,6 +14489,10 @@
               }
             ],
             "description": "gioi_han_tong_luot"
+          },
+          "kieu_ky_xet_hang": {
+            "description": "kieu_ky_xet_hang",
+            "type": "string"
           },
           "loai_giam": {
             "description": "loai_giam",
@@ -14115,15 +14526,62 @@
             "format": "date-time",
             "type": "string"
           },
+          "pham_vi_san_pham": {
+            "description": "pham_vi_san_pham",
+            "type": "string"
+          },
+          "so_thang_xet_hang": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "so_thang_xet_hang"
+          },
           "trang_thai": {
             "description": "trang_thai",
             "type": "string"
+          },
+          "xet_hang_den_luc": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "xet_hang_den_luc"
+          },
+          "xet_hang_tu_luc": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "xet_hang_tu_luc"
           }
         },
         "required": [
           "ma_voucher",
           "ma_ctkm",
           "ma_loai_sp_ap_dung",
+          "pham_vi_san_pham",
+          "doi_tuong_ap_dung",
+          "so_thang_xet_hang",
+          "kieu_ky_xet_hang",
+          "xet_hang_tu_luc",
+          "xet_hang_den_luc",
+          "gio_xet_hang_tu",
+          "gio_xet_hang_den",
           "ma_code",
           "loai_giam",
           "gia_tri_giam",
@@ -14160,6 +14618,18 @@
         },
         "minProperties": 1,
         "properties": {
+          "doi_tuong_ap_dung": {
+            "description": "doi_tuong_ap_dung",
+            "enum": [
+              "TAT_CA",
+              "HANG_KHACH",
+              "CA_NHAN"
+            ],
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Doi Tuong Ap Dung",
+            "type": "string"
+          },
           "gia_tri_don_toi_thieu": {
             "anyOf": [
               {
@@ -14205,6 +14675,34 @@
             "description": "giam_toi_da · nhận chuỗi decimal hoặc JSON number; response trả chuỗi",
             "title": "Giam Toi Da"
           },
+          "gio_xet_hang_den": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "gio_xet_hang_den",
+            "title": "Gio Xet Hang Den"
+          },
+          "gio_xet_hang_tu": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "gio_xet_hang_tu",
+            "title": "Gio Xet Hang Tu"
+          },
           "gioi_han_moi_khach": {
             "description": "gioi_han_moi_khach",
             "exclusiveMinimum": 0,
@@ -14223,6 +14721,20 @@
             ],
             "description": "gioi_han_tong_luot",
             "title": "Gioi Han Tong Luot"
+          },
+          "kieu_ky_xet_hang": {
+            "description": "kieu_ky_xet_hang",
+            "enum": [
+              "GAN_NHAT",
+              "QUY",
+              "THANG",
+              "NGAY",
+              "KHUNG_GIO"
+            ],
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Kieu Ky Xet Hang",
+            "type": "string"
           },
           "loai_giam": {
             "description": "loai_giam",
@@ -14266,6 +14778,29 @@
             ],
             "title": "Ma Loai Sp Ap Dung"
           },
+          "pham_vi_san_pham": {
+            "description": "pham_vi_san_pham",
+            "enum": [
+              "THEO_LOAI",
+              "SAN_PHAM"
+            ],
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Pham Vi San Pham",
+            "type": "string"
+          },
+          "so_thang_xet_hang": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "so_thang_xet_hang",
+            "title": "So Thang Xet Hang"
+          },
           "trang_thai": {
             "description": "trang_thai",
             "enum": [
@@ -14276,6 +14811,32 @@
             "minLength": 1,
             "title": "Trang Thai",
             "type": "string"
+          },
+          "xet_hang_den_luc": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "xet_hang_den_luc",
+            "title": "Xet Hang Den Luc"
+          },
+          "xet_hang_tu_luc": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "xet_hang_tu_luc",
+            "title": "Xet Hang Tu Luc"
           }
         },
         "title": "VOUCHERUpdate",
@@ -28395,6 +28956,560 @@
         "x-table": "LOAI_SP"
       }
     },
+    "/api/data/customer-tiers": {
+      "get": {
+        "description": "Bảng `HANG_KHACH_HANG`. Role: **NHAN_VIEN**. Scope được lọc ở backend theo người đăng nhập, không tin role/ma_kh/ma_kho từ UI. GET theo key vẫn trả mảng trong data; không có bản ghi trả 200 với data rỗng. \n\nKhóa chính: `ma_hang`. Ví dụ query `key=[\"VIP\"]` (URL-encode khi gửi).\n\nKhóa ngoại phải tham chiếu dữ liệu tồn tại; kiểm tra constraint tại database.",
+        "operationId": "get_customer_tiers",
+        "parameters": [
+          {
+            "description": "Trang tính từ 1; sắp xếp ổn định theo khóa chính.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Số bản ghi/trang, tối đa 100.",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Tìm chuỗi literal trong các trường varchar, không phân biệt hoa/thường; không tìm theo giá/số lượng.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 100,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Chuỗi JSON mảng khóa theo thứ tự ('ma_hang',); int gửi JSON number, varchar gửi JSON string.",
+            "examples": {
+              "primary_key": {
+                "summary": "Dữ liệu giả minh họa; thay bằng khóa thật",
+                "value": "[\"VIP\"]"
+              }
+            },
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 6000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Key"
+            }
+          },
+          {
+            "in": "query",
+            "name": "filters",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 4000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Filters"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "data": [
+                    {
+                      "chi_tieu_toi_thieu": "20000000.00",
+                      "ma_hang": "VIP",
+                      "ten_hang": "Khách VIP",
+                      "trang_thai": 1
+                    }
+                  ],
+                  "page": 1,
+                  "page_size": 20,
+                  "total": 1
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HANG_KHACH_HANGPage"
+                }
+              }
+            },
+            "description": "Danh sách trong phạm vi quyền; data có thể rỗng.",
+            "headers": {
+              "Cache-Control": {
+                "example": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Chưa đăng nhập, phiên hết hạn hoặc tài khoản không hoạt động."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Chưa đăng nhập, phiên hết hạn hoặc tài khoản không hoạt động."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Role không có quyền xem dữ liệu này."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Role không có quyền xem dữ liệu này."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": [
+                    {
+                      "loc": [
+                        "body",
+                        "ten_sp"
+                      ],
+                      "msg": "Field required",
+                      "type": "missing"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Tham số hoặc kiểu dữ liệu không hợp lệ."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Backend chưa cấu hình hoặc dịch vụ database không khả dụng."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Backend chưa cấu hình hoặc dịch vụ database không khả dụng."
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Danh sách / chi tiết · Hạng khách theo chi tiêu",
+        "tags": [
+          "Admin · Khuyến mãi"
+        ],
+        "x-implementation-status": "implemented-live-unverified",
+        "x-primary-key": [
+          "ma_hang"
+        ],
+        "x-read-only": false,
+        "x-roles": [
+          "NHAN_VIEN"
+        ],
+        "x-table": "HANG_KHACH_HANG"
+      },
+      "patch": {
+        "description": "Bảng `HANG_KHACH_HANG`. Role: **NHAN_VIEN**. Ghi database thật; không bấm Execute với dữ liệu mẫu trên database đang sử dụng. Không mở thao tác xóa. \n\nKhóa chính: `ma_hang`. Ví dụ query `key=[\"VIP\"]` (URL-encode khi gửi).\n\nKhóa ngoại phải tham chiếu dữ liệu tồn tại; kiểm tra constraint tại database.",
+        "operationId": "patch_customer_tiers",
+        "parameters": [
+          {
+            "description": "Chuỗi JSON mảng khóa theo thứ tự ('ma_hang',); int gửi JSON number, varchar gửi JSON string.",
+            "examples": {
+              "primary_key": {
+                "summary": "Dữ liệu giả minh họa; thay bằng khóa thật",
+                "value": "[\"VIP\"]"
+              }
+            },
+            "in": "query",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "maxLength": 6000,
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "CSRF: phải khớp FRONTEND_ORIGINS. Trình duyệt tự gửi header này; Swagger không thể sửa thủ công. Khi dùng Postman/CLI, gửi Origin đã cấu hình.",
+            "example": "http://localhost:8000",
+            "in": "header",
+            "name": "Origin",
+            "required": true,
+            "schema": {
+              "format": "uri",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "illustration": {
+                  "summary": "Chỉ là mẫu; không phải dữ liệu đã tạo",
+                  "value": {
+                    "ten_hang": "Khách VIP"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/HANG_KHACH_HANGUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "data": [
+                    {
+                      "chi_tieu_toi_thieu": "20000000.00",
+                      "ma_hang": "VIP",
+                      "ten_hang": "Khách VIP",
+                      "trang_thai": 1
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HANG_KHACH_HANGSaved"
+                }
+              }
+            },
+            "description": "Bản ghi đã lưu, không trả mật khẩu/hash.",
+            "headers": {
+              "Cache-Control": {
+                "example": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Chưa đăng nhập, phiên hết hạn hoặc tài khoản không hoạt động."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Chưa đăng nhập, phiên hết hạn hoặc tài khoản không hoạt động."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Role không được ghi dữ liệu hoặc Origin không nằm trong allowlist."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Role không được ghi dữ liệu hoặc Origin không nằm trong allowlist."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Bản ghi không tồn tại."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Bản ghi không tồn tại."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Mã hoặc dữ liệu duy nhất đã tồn tại."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Mã hoặc dữ liệu duy nhất đã tồn tại."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": [
+                    {
+                      "loc": [
+                        "body",
+                        "ten_sp"
+                      ],
+                      "msg": "Field required",
+                      "type": "missing"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Body/tham số không hợp lệ hoặc vi phạm khóa ngoại/check constraint."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Backend chưa cấu hình hoặc dịch vụ database không khả dụng."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Backend chưa cấu hình hoặc dịch vụ database không khả dụng."
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Chỉnh sửa · Hạng khách theo chi tiêu",
+        "tags": [
+          "Admin · Khuyến mãi"
+        ],
+        "x-implementation-status": "implemented-live-unverified",
+        "x-primary-key": [
+          "ma_hang"
+        ],
+        "x-read-only": false,
+        "x-roles": [
+          "NHAN_VIEN"
+        ],
+        "x-table": "HANG_KHACH_HANG"
+      },
+      "post": {
+        "description": "Bảng `HANG_KHACH_HANG`. Role: **NHAN_VIEN**. Ghi database thật; không bấm Execute với dữ liệu mẫu trên database đang sử dụng. Không mở thao tác xóa. \n\nKhóa chính: `ma_hang`. Ví dụ query `key=[\"VIP\"]` (URL-encode khi gửi).\n\nKhóa ngoại phải tham chiếu dữ liệu tồn tại; kiểm tra constraint tại database.",
+        "operationId": "post_customer_tiers",
+        "parameters": [
+          {
+            "description": "CSRF: phải khớp FRONTEND_ORIGINS. Trình duyệt tự gửi header này; Swagger không thể sửa thủ công. Khi dùng Postman/CLI, gửi Origin đã cấu hình.",
+            "example": "http://localhost:8000",
+            "in": "header",
+            "name": "Origin",
+            "required": true,
+            "schema": {
+              "format": "uri",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "illustration": {
+                  "summary": "Chỉ là mẫu; không phải dữ liệu đã tạo",
+                  "value": {
+                    "chi_tieu_toi_thieu": "20000000.00",
+                    "ma_hang": "VIP",
+                    "ten_hang": "Khách VIP",
+                    "trang_thai": 1
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/HANG_KHACH_HANGCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "data": [
+                    {
+                      "chi_tieu_toi_thieu": "20000000.00",
+                      "ma_hang": "VIP",
+                      "ten_hang": "Khách VIP",
+                      "trang_thai": 1
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/HANG_KHACH_HANGSaved"
+                }
+              }
+            },
+            "description": "Bản ghi đã lưu, không trả mật khẩu/hash.",
+            "headers": {
+              "Cache-Control": {
+                "example": "no-store",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Chưa đăng nhập, phiên hết hạn hoặc tài khoản không hoạt động."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Chưa đăng nhập, phiên hết hạn hoặc tài khoản không hoạt động."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Role không được ghi dữ liệu hoặc Origin không nằm trong allowlist."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Role không được ghi dữ liệu hoặc Origin không nằm trong allowlist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Mã hoặc dữ liệu duy nhất đã tồn tại."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Mã hoặc dữ liệu duy nhất đã tồn tại."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": [
+                    {
+                      "loc": [
+                        "body",
+                        "ten_sp"
+                      ],
+                      "msg": "Field required",
+                      "type": "missing"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Body/tham số không hợp lệ hoặc vi phạm khóa ngoại/check constraint."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Backend chưa cấu hình hoặc dịch vụ database không khả dụng."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Backend chưa cấu hình hoặc dịch vụ database không khả dụng."
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Thêm · Hạng khách theo chi tiêu",
+        "tags": [
+          "Admin · Khuyến mãi"
+        ],
+        "x-implementation-status": "implemented-live-unverified",
+        "x-primary-key": [
+          "ma_hang"
+        ],
+        "x-read-only": false,
+        "x-roles": [
+          "NHAN_VIEN"
+        ],
+        "x-table": "HANG_KHACH_HANG"
+      }
+    },
     "/api/data/customers": {
       "get": {
         "description": "Bảng `KHACH_HANG`. Role: **NHAN_VIEN, KHACH_HANG**. Scope được lọc ở backend theo người đăng nhập, không tin role/ma_kh/ma_kho từ UI. KHACH_HANG chỉ xem bản ghi của mình (cả khi truyền key của người khác). GET theo key vẫn trả mảng trong data; không có bản ghi trả 200 với data rỗng. \n\nKhóa chính: `ma_kh`. Ví dụ query `key=[\"KH001\"]` (URL-encode khi gửi).\n\nKhóa ngoại phải tham chiếu dữ liệu tồn tại; kiểm tra constraint tại database.",
@@ -34178,18 +35293,26 @@
                 "example": {
                   "data": [
                     {
+                      "doi_tuong_ap_dung": "TAT_CA",
                       "gia_tri_don_toi_thieu": "1000000.00",
                       "gia_tri_giam": "10.00",
                       "giam_toi_da": "50000.00",
+                      "gio_xet_hang_den": null,
+                      "gio_xet_hang_tu": null,
                       "gioi_han_moi_khach": 1,
                       "gioi_han_tong_luot": 100,
+                      "kieu_ky_xet_hang": "GAN_NHAT",
                       "loai_giam": "PHAN_TRAM",
                       "ma_code": "PC10",
                       "ma_ctkm": 1,
                       "ma_loai_sp_ap_dung": null,
                       "ma_voucher": 1,
                       "ngay_tao": "2026-10-05T08:00:00+07:00",
-                      "trang_thai": "HOAT_DONG"
+                      "pham_vi_san_pham": "THEO_LOAI",
+                      "so_thang_xet_hang": null,
+                      "trang_thai": "HOAT_DONG",
+                      "xet_hang_den_luc": null,
+                      "xet_hang_tu_luc": null
                     }
                   ],
                   "page": 1,
@@ -34353,18 +35476,26 @@
                 "example": {
                   "data": [
                     {
+                      "doi_tuong_ap_dung": "TAT_CA",
                       "gia_tri_don_toi_thieu": "1000000.00",
                       "gia_tri_giam": "10.00",
                       "giam_toi_da": "50000.00",
+                      "gio_xet_hang_den": null,
+                      "gio_xet_hang_tu": null,
                       "gioi_han_moi_khach": 1,
                       "gioi_han_tong_luot": 100,
+                      "kieu_ky_xet_hang": "GAN_NHAT",
                       "loai_giam": "PHAN_TRAM",
                       "ma_code": "PC10",
                       "ma_ctkm": 1,
                       "ma_loai_sp_ap_dung": null,
                       "ma_voucher": 1,
                       "ngay_tao": "2026-10-05T08:00:00+07:00",
-                      "trang_thai": "HOAT_DONG"
+                      "pham_vi_san_pham": "THEO_LOAI",
+                      "so_thang_xet_hang": null,
+                      "trang_thai": "HOAT_DONG",
+                      "xet_hang_den_luc": null,
+                      "xet_hang_tu_luc": null
                     }
                   ]
                 },
@@ -34516,16 +35647,24 @@
                 "illustration": {
                   "summary": "Chỉ là mẫu; không phải dữ liệu đã tạo",
                   "value": {
+                    "doi_tuong_ap_dung": "TAT_CA",
                     "gia_tri_don_toi_thieu": "1000000.00",
                     "gia_tri_giam": "10.00",
                     "giam_toi_da": "50000.00",
+                    "gio_xet_hang_den": null,
+                    "gio_xet_hang_tu": null,
                     "gioi_han_moi_khach": 1,
                     "gioi_han_tong_luot": 100,
+                    "kieu_ky_xet_hang": "GAN_NHAT",
                     "loai_giam": "PHAN_TRAM",
                     "ma_code": "PC10",
                     "ma_ctkm": 1,
                     "ma_loai_sp_ap_dung": null,
-                    "trang_thai": "HOAT_DONG"
+                    "pham_vi_san_pham": "THEO_LOAI",
+                    "so_thang_xet_hang": null,
+                    "trang_thai": "HOAT_DONG",
+                    "xet_hang_den_luc": null,
+                    "xet_hang_tu_luc": null
                   }
                 }
               },
@@ -34543,18 +35682,26 @@
                 "example": {
                   "data": [
                     {
+                      "doi_tuong_ap_dung": "TAT_CA",
                       "gia_tri_don_toi_thieu": "1000000.00",
                       "gia_tri_giam": "10.00",
                       "giam_toi_da": "50000.00",
+                      "gio_xet_hang_den": null,
+                      "gio_xet_hang_tu": null,
                       "gioi_han_moi_khach": 1,
                       "gioi_han_tong_luot": 100,
+                      "kieu_ky_xet_hang": "GAN_NHAT",
                       "loai_giam": "PHAN_TRAM",
                       "ma_code": "PC10",
                       "ma_ctkm": 1,
                       "ma_loai_sp_ap_dung": null,
                       "ma_voucher": 1,
                       "ngay_tao": "2026-10-05T08:00:00+07:00",
-                      "trang_thai": "HOAT_DONG"
+                      "pham_vi_san_pham": "THEO_LOAI",
+                      "so_thang_xet_hang": null,
+                      "trang_thai": "HOAT_DONG",
+                      "xet_hang_den_luc": null,
+                      "xet_hang_tu_luc": null
                     }
                   ]
                 },
@@ -36894,6 +38041,353 @@
         "summary": "Xác minh và chấp nhận/từ chối; không chuyển đơn của khách khác",
         "tags": [
           "Staff · Liên kết hóa đơn"
+        ],
+        "x-roles": [
+          "NHAN_VIEN"
+        ]
+      }
+    },
+    "/api/staff/promotions/rules": {
+      "post": {
+        "operationId": "create_rule_api_staff_promotions_rules_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromotionRuleSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromotionRuleSave"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Chưa đăng nhập, phiên hết hạn hoặc tài khoản không hoạt động."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Chưa đăng nhập, phiên hết hạn hoặc tài khoản không hoạt động."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Role không được ghi dữ liệu hoặc Origin không nằm trong allowlist."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Role không được ghi dữ liệu hoặc Origin không nằm trong allowlist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Mã hoặc dữ liệu duy nhất đã tồn tại."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Mã hoặc dữ liệu duy nhất đã tồn tại."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": [
+                    {
+                      "loc": [
+                        "body",
+                        "ten_sp"
+                      ],
+                      "msg": "Field required",
+                      "type": "missing"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Body/tham số không hợp lệ hoặc vi phạm khóa ngoại/check constraint."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Backend chưa cấu hình hoặc dịch vụ database không khả dụng."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Backend chưa cấu hình hoặc dịch vụ database không khả dụng."
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Tạo quy tắc có mã và các điều kiện trong một transaction",
+        "tags": [
+          "Admin · Khuyến mãi"
+        ],
+        "x-roles": [
+          "NHAN_VIEN"
+        ]
+      }
+    },
+    "/api/staff/promotions/rules/{voucher_id}": {
+      "get": {
+        "operationId": "read_rule_api_staff_promotions_rules__voucher_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "voucher_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "Voucher Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromotionRuleSave"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Chưa đăng nhập, phiên hết hạn hoặc tài khoản không hoạt động."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Chưa đăng nhập, phiên hết hạn hoặc tài khoản không hoạt động."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Role không có quyền xem dữ liệu này."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Role không có quyền xem dữ liệu này."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": [
+                    {
+                      "loc": [
+                        "body",
+                        "ten_sp"
+                      ],
+                      "msg": "Field required",
+                      "type": "missing"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Tham số hoặc kiểu dữ liệu không hợp lệ."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Backend chưa cấu hình hoặc dịch vụ database không khả dụng."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Backend chưa cấu hình hoặc dịch vụ database không khả dụng."
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Chi tiết quy tắc và danh sách đối tượng áp dụng (nhân viên)",
+        "tags": [
+          "Admin · Khuyến mãi"
+        ],
+        "x-roles": [
+          "NHAN_VIEN"
+        ]
+      },
+      "put": {
+        "operationId": "update_rule_api_staff_promotions_rules__voucher_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "voucher_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "Voucher Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromotionRuleSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromotionRuleSave"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Chưa đăng nhập, phiên hết hạn hoặc tài khoản không hoạt động."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Chưa đăng nhập, phiên hết hạn hoặc tài khoản không hoạt động."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Role không được ghi dữ liệu hoặc Origin không nằm trong allowlist."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Role không được ghi dữ liệu hoặc Origin không nằm trong allowlist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Mã hoặc dữ liệu duy nhất đã tồn tại."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Mã hoặc dữ liệu duy nhất đã tồn tại."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": [
+                    {
+                      "loc": [
+                        "body",
+                        "ten_sp"
+                      ],
+                      "msg": "Field required",
+                      "type": "missing"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Body/tham số không hợp lệ hoặc vi phạm khóa ngoại/check constraint."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Backend chưa cấu hình hoặc dịch vụ database không khả dụng."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Backend chưa cấu hình hoặc dịch vụ database không khả dụng."
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Thay thế quy tắc và danh sách đối tượng một cách nguyên tử",
+        "tags": [
+          "Admin · Khuyến mãi"
         ],
         "x-roles": [
           "NHAN_VIEN"

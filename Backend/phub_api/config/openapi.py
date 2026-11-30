@@ -79,6 +79,7 @@ RESOURCE_TAGS = {
     "warehouses": "Admin · Tổ chức", "employees": "Admin · Tổ chức", "accounts": "Admin · Tổ chức",
     "customers": "Admin · Khách hàng", "categories": "Admin · Sản phẩm", "subcategories": "Admin · Sản phẩm", "products": "Admin · Sản phẩm",
     "promotions": "Admin · Khuyến mãi", "vouchers": "Admin · Khuyến mãi", "voucher-uses": "Admin · Khuyến mãi",
+    "customer-tiers": "Admin · Khuyến mãi",
     "inventory": "Kho · Tồn kho", "suppliers": "Kho · Nhà cung cấp",
     "receipts": "Kho · Phiếu nhập", "receipt-lines": "Kho · Phiếu nhập",
     "transfers": "Kho · Chuyển kho", "transfer-lines": "Kho · Chuyển kho",

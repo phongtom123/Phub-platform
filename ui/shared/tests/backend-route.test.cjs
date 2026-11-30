@@ -25,6 +25,18 @@ function gateway(fetch, env = {}) {
   return (request, segments) => sandbox.exports.proxyBackend(request, { params: Promise.resolve({ path: segments }) });
 }
 
+test("promotion rule gateway permits atomic staff operations and blocks other paths", async () => {
+  const calls=[];
+  const proxy=gateway(async(url, options)=>{calls.push({url:String(url),method:options.method,body:options.body});return Response.json({voucher:{}});});
+  for(const [method,segments] of [['POST',['staff','promotions','rules']],['GET',['staff','promotions','rules','1']],['PUT',['staff','promotions','rules','2']]]) {
+    assert.equal((await proxy(new Request('http://localhost/x',{method,...(method==='GET'?{}:{body:'{}'}),headers:{Origin:'http://localhost:3002'}}),segments)).status,200);
+  }
+  for(const [method,segments] of [['DELETE',['staff','promotions','rules','1']],['GET',['staff','promotions','rules']],['PATCH',['staff','promotions','rules','1']],['GET',['staff','promotions','rules','../1']],['PUT',['staff','promotions','rules','0']]]) {
+    assert.equal((await proxy(new Request('http://localhost/x',{method}),segments)).status,404);
+  }
+  assert.equal(calls.length,3);
+});
+
 test("account soft-delete gateway forwards archive body and filters but blocks hard delete", async () => {
   const calls=[];
   const proxy=gateway(async(url,options)=>{calls.push({url:String(url),method:options.method,body:options.body});return Response.json({ma_tk:'TK1'});});

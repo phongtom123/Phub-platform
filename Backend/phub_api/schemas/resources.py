@@ -32,6 +32,8 @@ def payload_model(name: str, patch: bool):
         if not column["required"]:
             annotation = annotation | None
         default = None if patch or not column["required"] else column["default"] if column["default"] is not None else ...
+        if annotation is Decimal and default is not ... and default is not None:
+            default = Decimal(str(default))
         fields[key] = (annotation, Field(default=default, **constraints))
     if name == "accounts":
         fields["password"] = (str, Field(default=None if patch else ..., min_length=10, max_length=128,

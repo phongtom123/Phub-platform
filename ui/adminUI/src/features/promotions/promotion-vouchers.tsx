@@ -61,9 +61,10 @@ export function PromotionVouchers({ promotionId, writable }: { promotionId: numb
 
   return <section className={styles.card} aria-label="Voucher của chương trình" aria-busy={loading}>
     <header className={styles.header}>
-      <div><h2><Ticket size={22} aria-hidden="true" />Voucher của chương trình</h2><p>Danh sách mã giảm giá thuộc chương trình này.</p></div>
+      <div><h2><Ticket size={22} aria-hidden="true" />Quy tắc khuyến mãi của chương trình</h2><p>Kết hợp ưu đãi theo hóa đơn, mức tiền, sản phẩm và khách hàng. Mỗi đơn chọn một mã.</p></div>
       <div className={styles.actions}>
         <Link href={dataHref("vouchers", { filters })}>Mở danh sách voucher</Link>
+        <Link href={dataHref("customer-tiers")}>Hạng khách và ngưỡng chi tiêu</Link>
         {writable && <Link className="live-primary" href={createHref}><Plus size={16} aria-hidden="true" />Thêm voucher</Link>}
       </div>
     </header>
@@ -76,7 +77,8 @@ export function PromotionVouchers({ promotionId, writable }: { promotionId: numb
     {loading ? <p role="status">Đang tải voucher…</p> : error ? <p className="live-error" role="alert">{error} <button type="button" onClick={() => setVersion(v => v + 1)}>Thử lại</button></p>
       : result?.data.length ? <ScrollableTable><table><thead><tr><th>Mã voucher</th><th>Mức giảm</th><th>Đơn tối thiểu</th><th>Giới hạn lượt</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
         <tbody>{result.data.map(row => <tr key={String(row.ma_voucher)}>
-          <td><Link href={dataHref("vouchers", { key: JSON.stringify([row.ma_voucher]) })}>{row.ma_code}</Link><span className={styles.muted}>{inlineChoiceLabel("ma_loai_sp_ap_dung", row.ma_loai_sp_ap_dung)}</span></td>
+          <td><Link href={dataHref("vouchers", { key: JSON.stringify([row.ma_voucher]) })}>{row.ma_code}</Link><span className={styles.muted}>{row.pham_vi_san_pham === "SAN_PHAM" ? "Sản phẩm được chọn" : inlineChoiceLabel("ma_loai_sp_ap_dung", row.ma_loai_sp_ap_dung)}</span>
+            {row.doi_tuong_ap_dung && <span className={styles.muted}>{inlineChoiceLabel("doi_tuong_ap_dung", row.doi_tuong_ap_dung)}</span>}</td>
           <td>{row.loai_giam === "PHAN_TRAM" ? `${numeric.format(Number(row.gia_tri_giam))}%` : amount(row.gia_tri_giam)}
             {row.loai_giam === "PHAN_TRAM" && row.giam_toi_da != null && <span className={styles.muted}>Tối đa {amount(row.giam_toi_da)}</span>}</td>
           <td>{amount(row.gia_tri_don_toi_thieu)}</td>

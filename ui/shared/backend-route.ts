@@ -27,7 +27,7 @@ async function boundedImageBody(request: Request, limit: number): Promise<ArrayB
 const resources = new Set([
   "resources", "warehouses", "employees", "accounts", "customers", "categories", "subcategories", "products",
   "inventory", "suppliers", "receipts", "receipt-lines", "transfers", "transfer-lines", "orders",
-  "order-lines", "invoices", "payments", "promotions", "vouchers", "voucher-uses",
+  "order-lines", "invoices", "payments", "promotions", "vouchers", "voucher-uses", "customer-tiers",
 ]);
 
 function validProductId(value: string | undefined): boolean {
@@ -150,6 +150,9 @@ function validCrmPath(path: string[], method: string): boolean {
 export async function proxyBackend(request: Request, context: Context): Promise<Response> {
   const { path } = await context.params;
   const staffPath = path[0] === "staff" && (
+    (path[1] === "promotions" && path[2] === "rules" &&
+      ((path.length === 3 && request.method === "POST") ||
+       (path.length === 4 && /^[1-9]\d*$/.test(path[3]) && ["GET", "PUT"].includes(request.method)))) ||
     (path[1] === "invoice-claims" && ((path.length === 2 && request.method === "GET") ||
       (/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(path[2] ?? "") &&
         ((path.length === 3 && request.method === "GET") || (path.length === 4 && path[3] === "decision" && request.method === "POST"))))) ||

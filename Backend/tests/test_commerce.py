@@ -59,7 +59,7 @@ def commerce_client(monkeypatch):
         if request.url.path.endswith("/customer_cancel_order_v1"):
             state["cancel_calls"].append(json.loads(request.content))
             return httpx.Response(200, json=state.get("cancel_result", {"order": {**state["detail"], "status": "HUY"}}))
-        if request.url.path.endswith('/customer_voucher_choices_v2'):
+        if request.url.path.endswith('/customer_voucher_choices_v3'):
             return httpx.Response(200, json=state.get('vouchers', {'items': []}))
         payload = json.loads(request.content)
         if state["result"] is not None:
@@ -141,7 +141,7 @@ def test_voucher_choices_use_verified_customer_and_never_create_order(commerce_c
         'code': 'SAVE10', 'category_id': category, 'discount_type': 'PHAN_TRAM', 'discount_value': '10.00',
         'minimum_order': '100.00', 'maximum_discount': '500.00',
         'starts_at': '2026-11-01T00:00:00+07:00', 'expires_at': '2026-11-30T23:59:59+07:00',
-        'unavailable_reason': None,
+        'unavailable_reason': None, 'product_skus': None, 'audience_label': None,
     }]}
     response = client.get('/api/customer/vouchers')
     assert response.status_code == 200

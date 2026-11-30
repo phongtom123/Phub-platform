@@ -10,6 +10,7 @@ import { ProductGalleryEditor, type GalleryEditorHandle } from "@internal/featur
 import { ProductGalleryPreview } from "@internal/features/forms/product-gallery-preview";
 import { PromotionBannerEditor, PromotionBannerPreview, type BannerEditorHandle } from "@internal/features/forms/promotion-banner";
 import { PromotionVouchers } from "@internal/features/promotions/promotion-vouchers";
+import { PromotionRuleDetails, PromotionRuleForm } from "@internal/features/promotions/promotion-rule-form";
 import { InlineDataTable } from "@internal/features/tables/inline-data-table";
 import { ScrollableTable } from "@internal/features/tables/scrollable-table";
 import { dataRowKey, inlineStatusLabels, inlineChoiceLabel, type DataRow, type DataColumn } from "@internal/lib/inline-table-data";
@@ -41,6 +42,10 @@ type Page = { data: Row[]; total: number; page: number; page_size: number; order
 type View = { key: string | null; edit: boolean; create: boolean; orderId: string | null };
 
 const labels: Record<string, string> = {
+  ma_hang: "Mã hạng", ten_hang: "Tên hạng khách", chi_tieu_toi_thieu: "Chi tiêu tối thiểu (trước VAT)",
+  pham_vi_san_pham: "Phạm vi sản phẩm", doi_tuong_ap_dung: "Đối tượng khách", so_thang_xet_hang: "Kỳ xét hạng (tháng)",
+  kieu_ky_xet_hang: "Kiểu kỳ xét chi tiêu", xet_hang_tu_luc: "Bắt đầu xét chi tiêu", xet_hang_den_luc: "Mốc kết thúc xét chi tiêu (không bao gồm)",
+  gio_xet_hang_tu: "Giờ bắt đầu xét chi tiêu", gio_xet_hang_den: "Giờ kết thúc xét chi tiêu",
   ma_media_banner: "Banner khuyến mãi",
   ma_kho: "Mã kho", ten_kho: "Tên kho", dia_chi: "Địa chỉ", trang_thai: "Trạng thái",
   ma_sp: "Mã sản phẩm", sku: "SKU", ten_sp: "Tên sản phẩm", ma_loai_sp: "Mã loại sản phẩm", ma_loai_sp_con: "Mã loại sản phẩm con", ten_loai_sp: "Tên loại sản phẩm",
@@ -355,7 +360,11 @@ function GenericBackendDataView({ resource, embedded = false }: { resource: stri
     {!detailMode && <div className={embedded ? "live-section-heading" : "admin-sr-only"}><h2>{embedded ? "Danh sách đơn hàng" : meta?.title ?? "Đang tải…"}</h2>{embedded && <Link href={dataHref("orders")}>Xem tất cả đơn hàng →</Link>}</div>}
     {error && <p className="live-error" role="alert">{error} <button onClick={refresh}>Thử lại</button></p>}
     {loading && !(warehouseCustomerSearch && meta && result) ? <p role="status">Đang tải dữ liệu…</p> : meta && !error && <>
-      {workflowCreate ? resource === "invoices"
+      {resource === "vouchers" && meta.columns.some(column => column.name === "doi_tuong_ap_dung") &&
+        ((view.create && meta.writable) || (view.edit && canUpdate)) ? <PromotionRuleForm key={routeIdentity}
+          voucherId={view.key && result?.data[0] ? Number(result.data[0].ma_voucher) : undefined}
+          promotionId={filters.ma_ctkm ? Number(filters.ma_ctkm) : undefined} onSaved={row => router.push(href(row))} />
+      : workflowCreate ? resource === "invoices"
         ? canCreateManualInvoice ? <ManualInvoiceCreator onCreated={refresh} />
           : <p className="live-error" role="alert">Chỉ nhân viên kho được phân công mới lập hóa đơn thủ công.</p>
         : <OperationPanel resource={resource} create onChanged={refresh} onEditingChange={setInlineEditing} /> : ((view.create && meta.writable || view.edit && canUpdate && result?.data[0] && canEditRow(result.data[0]))) ? <form className="live-form" onSubmit={save}>
@@ -381,6 +390,7 @@ function GenericBackendDataView({ resource, embedded = false }: { resource: stri
         {["receipts", "inventory"].includes(resource) && <OperationPanel key={`${resource}:${view.key}`} resource={resource} row={result.data[0]}
           onChanged={refresh} onEditingChange={setInlineEditing} />}
         {resource === "promotions" && <PromotionBannerPreview mediaId={String(result.data[0].ma_media_banner ?? "")} name={String(result.data[0].ten_chuong_trinh ?? "")} />}
+        {resource === "vouchers" && meta.columns.some(column => column.name === "doi_tuong_ap_dung") && <PromotionRuleDetails voucherId={Number(result.data[0].ma_voucher)} />}
         <div className={resource === "products" ? "product-detail-layout" : undefined}>
         {resource === "products" && <ProductGalleryPreview key={String(result.data[0].ma_sp)} productId={String(result.data[0].ma_sp)}
           legacyUrl={String(result.data[0].duong_dan_anh ?? "")} name={String(result.data[0].ten_sp ?? "")} />}

@@ -395,6 +395,14 @@ Table VOUCHER {
   ma_voucher int [pk, increment]
   ma_ctkm int [not null]
   ma_loai_sp_ap_dung varchar [note: 'NULL: tat ca; L_LINHKIEN: linh kien; L_DESKTOP: PC. Muc toi thieu va giam gia chi tinh tren san pham dung loai.']
+  pham_vi_san_pham varchar [not null, default: 'THEO_LOAI', note: 'THEO_LOAI: tat ca/loai cu; SAN_PHAM: danh sach SKU']
+  doi_tuong_ap_dung varchar [not null, default: 'TAT_CA', note: 'TAT_CA, HANG_KHACH, CA_NHAN']
+  so_thang_xet_hang int [note: 'NULL: toan thoi gian; 1..120: so thang gan nhat. Xet truoc don hien tai.']
+  kieu_ky_xet_hang varchar [not null, default: 'GAN_NHAT', note: 'GAN_NHAT: giu ky cu; QUY, THANG, NGAY, KHUNG_GIO: khoang lich cu the theo gio Viet Nam']
+  xet_hang_tu_luc timestamptz [note: 'Moc bat dau tinh chi tieu, bao gom']
+  xet_hang_den_luc timestamptz [note: 'Moc ket thuc tinh chi tieu, khong bao gom']
+  gio_xet_hang_tu varchar [note: 'HH:mm theo gio Viet Nam, lap moi ngay trong khoang ngay da chon']
+  gio_xet_hang_den varchar [note: 'HH:mm, moc ket thuc khong bao gom, phai sau gio bat dau']
 
   ma_code varchar [not null, unique, note: 'Chuan hoa viet hoa, bo khoang trang truoc khi luu/tra cuu']
 
@@ -422,6 +430,31 @@ Table VOUCHER {
     `gioi_han_moi_khach > 0`
     `trang_thai IN ('HOAT_DONG', 'TAM_DUNG')`
   }
+}
+
+Table HANG_KHACH_HANG {
+  ma_hang varchar [pk]
+  ten_hang varchar [not null]
+  chi_tieu_toi_thieu decimal(18,2) [not null, default: 0]
+  trang_thai int [not null, default: 1]
+}
+
+Table KHUYEN_MAI_SAN_PHAM {
+  ma_voucher int [not null]
+  sku varchar [not null]
+  indexes { (ma_voucher, sku) [pk] }
+}
+
+Table KHUYEN_MAI_HANG_KHACH {
+  ma_voucher int [not null]
+  ma_hang varchar [not null]
+  indexes { (ma_voucher, ma_hang) [pk] }
+}
+
+Table KHUYEN_MAI_KHACH_HANG {
+  ma_voucher int [not null]
+  ma_kh varchar [not null]
+  indexes { (ma_voucher, ma_kh) [pk] }
 }
 
 Table SU_DUNG_VOUCHER {
@@ -511,6 +544,12 @@ Ref: THANH_TOAN.ma_donhang > DON_HANG.ma_donhang
 Ref: CHUONG_TRINH_KHUYEN_MAI.nguoi_tao > NHAN_VIEN.ma_nhan_vien
 Ref: VOUCHER.ma_ctkm > CHUONG_TRINH_KHUYEN_MAI.ma_ctkm
 Ref: VOUCHER.ma_loai_sp_ap_dung > LOAI_SP.ma_loai_sp
+Ref: KHUYEN_MAI_SAN_PHAM.ma_voucher > VOUCHER.ma_voucher
+Ref: KHUYEN_MAI_SAN_PHAM.sku > SAN_PHAM.sku
+Ref: KHUYEN_MAI_HANG_KHACH.ma_voucher > VOUCHER.ma_voucher
+Ref: KHUYEN_MAI_HANG_KHACH.ma_hang > HANG_KHACH_HANG.ma_hang
+Ref: KHUYEN_MAI_KHACH_HANG.ma_voucher > VOUCHER.ma_voucher
+Ref: KHUYEN_MAI_KHACH_HANG.ma_kh > KHACH_HANG.ma_kh
 Ref: SU_DUNG_VOUCHER.ma_voucher > VOUCHER.ma_voucher
 Ref: DON_HANG.ma_donhang - SU_DUNG_VOUCHER.ma_donhang
 

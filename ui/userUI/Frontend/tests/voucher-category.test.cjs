@@ -34,3 +34,12 @@ test('scope labels match the three allowed choices',()=>{
  assert.equal(voucherScopeLabel('L_LINHKIEN'),'Linh kiện máy tính');
  assert.equal(voucherScopeLabel('L_DESKTOP'),'Máy tính để bàn & PC Gaming');
 });
+
+test('individual SKUs restrict minimum and preview across all warehouse rows',()=>{
+ const scoped={...voucher,category_id:null,product_skus:['A']};
+ const rows=[{sku:'A',gross_total:'100.00'},{sku:'A',gross_total:'200.00'},{sku:'B',gross_total:'1000.00'}];
+ assert.equal(eligibleVoucherSubtotal(scoped,'1300.00',rows),30000n);
+ assert.equal(estimatedVoucherDiscount(scoped,30000n),3000n);
+ assert.equal(eligibleVoucherSubtotal(scoped,'1300.00'),null);
+ assert.equal(eligibleVoucherSubtotal({...scoped,product_skus:[]},'1300.00',rows),0n);
+});

@@ -21,6 +21,7 @@ from phub_api.schemas.resources import payload_model
 from phub_api.schemas.crm import vietnam_today
 from phub_api.schemas.warehouse_drafts import DRAFT_FIELDS
 from phub_api.services.warehouse_scope import require_warehouse_id
+from phub_api.services.promotion_periods import validate_spending_period
 
 
 def can_write(name: str, user: User) -> bool:
@@ -75,12 +76,16 @@ def read_payload(body, name: str, patch: bool) -> dict:
             raise HTTPException(422, f"{field} không được để trống.")
     if name == "vouchers" and "ma_code" in data:
         data["ma_code"] = data["ma_code"].strip().upper()
+        if len(data["ma_code"]) > 100 or re.search(r"[\x00-\x1f\x7f]", data["ma_code"]):
+            raise HTTPException(422, "Mã khuyến mãi tối đa 100 ký tự và không chứa ký tự điều khiển.")
     if name == "customers" and data.get("ngay_sinh") and data["ngay_sinh"] > vietnam_today().isoformat():
         raise HTTPException(422, "Ngày sinh không được ở tương lai.")
     return data
 
 
 def validate_combined(name: str, data: dict, user: User) -> None:
+    if name == "customer-tiers" and not re.fullmatch(r"[A-Z0-9_]{1,30}", data["ma_hang"]):
+        raise HTTPException(422, "Mã hạng gồm 1–30 chữ in hoa, số hoặc dấu gạch dưới.")
     if name == "accounts" and bool(data.get("ma_kh")) == bool(data.get("ma_nhan_vien")):
         raise HTTPException(422, "Tài khoản phải thuộc đúng một khách hàng hoặc một nhân viên.")
     if name == "employees":
@@ -104,6 +109,12 @@ def validate_combined(name: str, data: dict, user: User) -> None:
         maximum = data.get("giam_toi_da")
         if maximum is not None and (not percentage or float(maximum) <= 0):
             raise HTTPException(422, "Trần giảm chỉ dùng cho voucher phần trăm và phải dương.")
+        months = data.get("so_thang_xet_hang")
+        if months is not None and (type(months) is not int or not 1 <= months <= 120):
+            raise HTTPException(422, "Kỳ xét hạng phải từ 1 đến 120 tháng; để trống để xét toàn thời gian.")
+        validate_spending_period(data)
+        if data.get("pham_vi_san_pham") == "SAN_PHAM" and data.get("ma_loai_sp_ap_dung") is not None:
+            raise HTTPException(422, "Chọn sản phẩm cụ thể thì không đồng thời chọn loại sản phẩm.")
 
 
 def private_payload(data: dict) -> dict:
