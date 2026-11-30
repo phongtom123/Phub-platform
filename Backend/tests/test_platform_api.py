@@ -309,11 +309,11 @@ def test_schema_all_tables_and_metadata(platform_client):
     media_columns = {column["name"]: column for column in schema()["MEDIA"]}
     assert media_columns["la_anh_chinh"]["type"] == "boolean"
     assert media_columns["la_anh_chinh"]["default"] is False
-    assert len(RESOURCES) == 20  # Support tickets are not unrestricted generic CRUD.
+    assert len(RESOURCES) == 21  # Includes configurable customer tiers; support stays outside generic CRUD.
     assert not {"SO_THICH", "KHACH_HANG_SO_THICH", "PHAN_HOI"}.intersection(r.table for r in RESOURCES.values())
     resources = client.get("/api/data/resources").json()
     assert {item["name"] for item in resources} == set(RESOURCES) - {"accounts"}
-    assert sum(item["writable"] for item in resources) == 8
+    assert sum(item["writable"] for item in resources) == 9
     subcategories = next(item for item in resources if item["name"] == "subcategories")
     assert subcategories["keys"] == ["ma_loai_sp_con"]
     state["actor"] = ADMIN

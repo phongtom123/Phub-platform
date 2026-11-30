@@ -24,7 +24,7 @@ class CommerceRepository:
         return self.client.rpc(name, parameters).execute().data
 
     def vouchers(self, customer_id, timezone):
-        return self.client.rpc('customer_voucher_choices_v2', {
+        return self.client.rpc('customer_voucher_choices_v3', {
             'p_customer_id': customer_id, 'p_timezone': timezone,
         }).execute().data
 

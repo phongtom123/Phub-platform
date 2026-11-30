@@ -1,7 +1,7 @@
 /** Translate old single-key UI URLs to the schema-backed data pages. */
 const integerKeys = new Set(["warehouses", "suppliers", "receipts", "transfers", "payments", "promotions", "vouchers", "order-lines", "voucher-uses"]);
 const aliases: Record<string, string> = { branches: "warehouses", billing: "invoices" };
-const known = new Set(["warehouses", "employees", "accounts", "customers", "categories", "products", "inventory", "suppliers", "receipts", "receipt-lines", "transfers", "transfer-lines", "orders", "order-lines", "invoices", "payments", "promotions", "vouchers", "voucher-uses"]);
+const known = new Set(["warehouses", "employees", "accounts", "customers", "categories", "products", "inventory", "suppliers", "receipts", "receipt-lines", "transfers", "transfer-lines", "orders", "order-lines", "invoices", "payments", "promotions", "vouchers", "voucher-uses", "customer-tiers"]);
 
 export function recordHref(section: string, id: string, edit = false): string | null {
   const resource = aliases[section] ?? section;

@@ -1,5 +1,23 @@
 # Logic mua hàng khách hàng và bàn giao cho AI
 
+**Cập nhật 23/11/2026 — kỳ xét chi tiêu theo lịch:** đối tượng hạng khách hỗ trợ
+chọn quý/năm, một tháng cụ thể, ngày/khoảng ngày hoặc khung giờ lặp mỗi ngày
+trong khoảng ngày. Tính theo thời điểm hoàn thành đơn và giờ Việt Nam; đầu kỳ
+được tính, cuối kỳ không được tính (UI hiển thị đến hết ngày đã chọn). Thời hạn
+chương trình vẫn độc lập. Các kỳ toàn thời gian/tháng gần nhất cũ được giữ.
+Migration `20261123105846_promotion_customer_calendar.sql` đã áp trên Phub;
+không thay dữ liệu nghiệp vụ hay các điều kiện voucher cũ. Xem chi tiết tại
+[chương trình thống nhất](UNIFIED-PROMOTIONS.md).
+
+**Cập nhật 23/11/2026 — chương trình khuyến mãi thống nhất:** một chương trình
+chứa nhiều quy tắc có mã, kết hợp toàn hóa đơn, ngưỡng tiền, SKU/loại sản phẩm
+và đối tượng khách. Hạng khách cấu hình ngưỡng, xét chi tiêu thực của đơn đã
+hoàn thành trong toàn thời gian hoặc số tháng chọn; hỗ trợ mã chỉ cho các khách
+được chỉ định. Các điều kiện được kiểm tra lại ở quote và transaction online/
+tại quầy. Giữ một mã/đơn. Thống nhất quota: cả DA_AP_DUNG và DA_HUY đều tính
+lượt, hủy đơn không hoàn lượt. Thay phần mô tả giới hạn ba phạm vi bên dưới;
+xem [quy tắc, cấu trúc và kiểm thử mới](UNIFIED-PROMOTIONS.md).
+
 **Cập nhật 17/11/2026 — voucher theo loại sản phẩm:** voucher có ba phạm vi:
 tất cả sản phẩm (NULL), linh kiện (`L_LINHKIEN`) và PC (`L_DESKTOP`). Mức tối
 thiểu và tiền giảm chỉ tính trên hàng thuộc phạm vi, trước VAT. Giỏ trộn loại

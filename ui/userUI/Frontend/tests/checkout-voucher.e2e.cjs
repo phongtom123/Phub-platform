@@ -36,6 +36,8 @@ function quote(code=null){
    if(path.endsWith('/customer/me'))return route.fulfill({json:profile});
    if(path.endsWith('/customer/vouchers'))return route.fulfill({json:{currency:'VND',items:[
     ...(scoped ? [
+     {code:'SKU_MATCH',product_skus:['S'],audience_label:'Ưu đãi dành riêng cho bạn',discount_type:'SO_TIEN',discount_value:'100000.00',minimum_order:'0.00',maximum_discount:null,starts_at:'2026-11-01T00:00:00+07:00',expires_at:'2026-11-30T23:59:59+07:00',unavailable_reason:null},
+     {code:'SKU_OTHER',product_skus:['OTHER'],discount_type:'SO_TIEN',discount_value:'100000.00',minimum_order:'0.00',maximum_discount:null,starts_at:'2026-11-01T00:00:00+07:00',expires_at:'2026-11-30T23:59:59+07:00',unavailable_reason:null},
      {code:'COMP20',category_id:'L_LINHKIEN',discount_type:'PHAN_TRAM',discount_value:'20.00',minimum_order:'1000000.00',maximum_discount:null,starts_at:'2026-11-01T00:00:00+07:00',expires_at:'2026-11-30T23:59:59+07:00',unavailable_reason:null},
      {code:'COMP_MIN',category_id:'L_LINHKIEN',discount_type:'SO_TIEN',discount_value:'500000.00',minimum_order:'3000000.00',maximum_discount:null,starts_at:'2026-11-01T00:00:00+07:00',expires_at:'2026-11-30T23:59:59+07:00',unavailable_reason:null},
      {code:'PC_ONLY',category_id:'L_DESKTOP',discount_type:'SO_TIEN',discount_value:'500000.00',minimum_order:'0.00',maximum_discount:null,starts_at:'2026-11-01T00:00:00+07:00',expires_at:'2026-11-30T23:59:59+07:00',unavailable_reason:null},
@@ -93,8 +95,11 @@ function quote(code=null){
   await page.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent==='Đặt hàng'&&!b.disabled));
   assert.equal(await picker.getByRole('article').first().getAttribute('aria-label'),'Mã COMP20');
   assert.ok(await picker.getByRole('button',{name:'Chọn mã PC_ONLY',exact:true}).isDisabled());
+  assert.ok(await picker.getByRole('button',{name:'Chọn mã SKU_OTHER',exact:true}).isDisabled());
+  assert.ok(await picker.getByRole('button',{name:'Chọn mã SKU_MATCH',exact:true}).isEnabled());
+  await picker.getByRole('article',{name:'Mã SKU_MATCH',exact:true}).getByText('Ưu đãi dành riêng cho bạn',{exact:true}).waitFor();
   assert.ok(await picker.getByRole('button',{name:'Chọn mã COMP_MIN',exact:true}).isDisabled());
-  await picker.getByText('Không có sản phẩm thuộc phạm vi áp dụng',{exact:true}).waitFor();
+  await picker.getByText('Không có sản phẩm thuộc phạm vi áp dụng',{exact:true}).first().waitFor();
   await picker.getByRole('article',{name:'Mã COMP_MIN',exact:true}).getByText(/trong loại sản phẩm này/).waitFor();
   await picker.getByRole('button',{name:'Chọn mã COMP20',exact:true}).click();
   await page.getByText('✓ Đã áp dụng mã: COMP20',{exact:true}).waitFor();

@@ -1,5 +1,9 @@
 # Voucher theo loại sản phẩm
 
+**Đã mở rộng ngày 23/11/2026:** hỗ trợ danh sách SKU, hạng theo chi tiêu và
+khách được chỉ định trong cùng chương trình. Phạm vi loại sản phẩm cũ vẫn giữ.
+Xem [Chương trình khuyến mãi thống nhất](UNIFIED-PROMOTIONS.md).
+
 Ngày cập nhật: 17/11/2026.
 
 ## Quy tắc

@@ -50,6 +50,8 @@ export interface Quote {
 export interface CustomerVoucher {
   code: string;
   category_id?: 'L_LINHKIEN' | 'L_DESKTOP' | null;
+  product_skus?: string[] | null;
+  audience_label?: string | null;
   discount_type: 'PHAN_TRAM' | 'SO_TIEN';
   discount_value: string;
   minimum_order: string;

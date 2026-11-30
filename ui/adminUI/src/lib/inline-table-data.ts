@@ -2,6 +2,9 @@ export type DataRow = Record<string, string | number | null>;
 export type DataColumn = { name: string; type: string; required: boolean; generated: boolean; default: string | number | null; immutable: boolean; choices: string[] | null; system?: boolean };
 export const inlineStatusLabels: Record<number, string> = { 1: "Hoạt động", 2: "Tạm ngưng", 0: "Đã ẩn" };
 const choiceLabels: Record<string, Record<string, string>> = {
+  kieu_ky_xet_hang: { GAN_NHAT: "Toàn thời gian / tháng gần nhất", QUY: "Theo quý", THANG: "Một tháng cụ thể", NGAY: "Ngày / khoảng ngày", KHUNG_GIO: "Khung giờ trong ngày" },
+  pham_vi_san_pham: { THEO_LOAI: "Toàn hóa đơn / theo loại", SAN_PHAM: "Sản phẩm được chọn" },
+  doi_tuong_ap_dung: { TAT_CA: "Tất cả khách", HANG_KHACH: "Hạng khách theo chi tiêu", CA_NHAN: "Khách được chỉ định" },
   ma_loai_sp_ap_dung: { "": "Tất cả sản phẩm", L_LINHKIEN: "Linh kiện máy tính", L_DESKTOP: "Máy tính để bàn & PC Gaming" },
   trang_thai: { NHAP: "Nháp", DA_NHAP: "Đã nhập", HUY: "Đã hủy", DANG_CHUYEN: "Đang chuyển", DA_NHAN: "Đã nhận",
     MOI: "Mới", XAC_NHAN: "Đã xác nhận", DANG_CHUAN_BI: "Đang chuẩn bị", DA_XUAT_KHO: "Đã xuất kho", HOAN_THANH: "Hoàn thành",

@@ -2,6 +2,7 @@
 from phub_api.models.resources import RESOURCES, public_columns
 
 VALUES = {
+    "ma_hang": "VIP", "ten_hang": "Khách VIP", "chi_tieu_toi_thieu": "20000000.00",
     "ma_kho": 1, "ten_kho": "Kho trung tâm", "dia_chi": "Địa chỉ minh họa",
     "ma_nhan_vien": "NV001", "ho_ten": "Nhân viên minh họa", "loai_nhan_vien": "NHAN_VIEN",
     "email": "example@example.com", "sdt": "0900000000", "luong": "15000000.00",
@@ -67,7 +68,7 @@ def payload_example(name: str, patch: bool = False) -> dict:
         preferred = {"warehouses": "ten_kho", "employees": "ho_ten", "accounts": "email", "customers": "ten_kh",
                      "categories": "ten_loai_sp", "subcategories": "ten_loai_sp_con",
                      "products": "duong_dan_anh", "suppliers": "ten_ncc",
-                     "promotions": "ten_chuong_trinh", "vouchers": "trang_thai"}
+                     "promotions": "ten_chuong_trinh", "vouchers": "trang_thai", "customer-tiers": "ten_hang"}
         field = preferred[name]
         return {field: "TAM_DUNG" if name == "vouchers" else row[field]}
     result = {field: row[field] for field in fields if field in row}

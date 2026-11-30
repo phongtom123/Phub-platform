@@ -8,7 +8,7 @@ const meta={name:'vouchers',title:'Voucher',keys:['ma_voucher'],writable:true,co
  col('ma_loai_sp_ap_dung',{choices:['L_LINHKIEN','L_DESKTOP']}),
 ]};
 (async()=>{
- const browser=await chromium.launch({headless:true});
+ const browser=await chromium.launch({headless:true,executablePath:process.env.PHUB_CHROMIUM_PATH||undefined});
  try{
   const page=await browser.newPage(),writes=[],errors=[];
   page.on('pageerror',e=>errors.push(e.message));

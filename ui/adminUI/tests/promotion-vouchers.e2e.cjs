@@ -1,7 +1,7 @@
 /* Focused UI check with mocked APIs; never writes to a live backend. */
 const assert = require('node:assert/strict');
 const { chromium } = require(process.env.PHUB_PLAYWRIGHT_MODULE || 'playwright');
-const base = process.env.PHUB_TEST_BASE_URL || 'http://localhost:3000';
+const base = process.env.PHUB_TEST_BASE_URL || 'http://localhost:3002';
 const promotionId = -900002;
 const column = (name, extra={}) => ({name,type:'varchar',required:false,generated:false,immutable:false,default:null,choices:null,system:false,...extra});
 const promotion = {ma_ctkm:promotionId,ten_chuong_trinh:'Chương trình demo'};
@@ -21,7 +21,7 @@ const resources = [
     await page.route('**/api/backend/**',async route=>{
       const url = new URL(route.request().url()), endpoint = url.pathname.replace('/api/backend/','');
       const json = (body,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
-      if (endpoint==='auth/me') return json({account_id:'A',username:'admin',role:'ADMIN',name:'Admin',employee_id:'NV1',warehouse_id:null,customer_id:null});
+      if (endpoint==='auth/me') return json({account_id:'A',username:'staff',role:'NHAN_VIEN',name:'Staff',employee_id:'NV1',warehouse_id:1,customer_id:null});
       if (endpoint==='data/resources') return json(resources);
       if (endpoint==='data/promotions') return json({data:[promotion],total:1,page:1,page_size:50,filters:{}});
       if (endpoint==='data/vouchers') {

@@ -68,7 +68,6 @@ const navigation = [
     label: "TIẾP THỊ",
     items: [
       ["promotions", "Khuyến mãi", Sparkles],
-      ["vouchers", "Voucher", TicketPercent],
       ["support", "Hỗ trợ khách hàng", MessageSquare],
       ["surveys", "Khảo sát khách hàng", TicketPercent],
       ["interests", "Sở thích khách hàng", Users],

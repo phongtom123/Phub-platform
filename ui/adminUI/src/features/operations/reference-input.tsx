@@ -18,6 +18,7 @@ export const references: Record<
     name: "ten_loai_sp_con",
   },
   ma_ctkm: { resource: "promotions", id: "ma_ctkm", name: "ten_chuong_trinh" },
+  ma_hang: { resource: "customer-tiers", id: "ma_hang", name: "ten_hang" },
   ma_nhan_vien: { resource: "employees", id: "ma_nhan_vien", name: "ho_ten" },
   ma_kh: { resource: "customers", id: "ma_kh", name: "ten_kh" },
   sku: { resource: "products", id: "sku", name: "ten_sp" },

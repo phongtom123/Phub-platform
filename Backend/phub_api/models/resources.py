@@ -38,6 +38,7 @@ RESOURCES = {
     "payments": Resource("THANH_TOAN", "Thanh toán", ("ma_thanh_toan",)),
     "promotions": Resource("CHUONG_TRINH_KHUYEN_MAI", "Khuyến mãi", ("ma_ctkm",), True),
     "vouchers": Resource("VOUCHER", "Voucher", ("ma_voucher",), True),
+    "customer-tiers": Resource("HANG_KHACH_HANG", "Hạng khách theo chi tiêu", ("ma_hang",), True),
     "voucher-uses": Resource("SU_DUNG_VOUCHER", "Sử dụng voucher", ("ma_su_dung",)),
 }
 ResourceName = Enum("ResourceName", {name.replace("-", "_"): name for name in RESOURCES}, type=str)
@@ -75,6 +76,9 @@ ENUMS = {
     ("vouchers", "trang_thai"): ["HOAT_DONG", "TAM_DUNG"],
     ("vouchers", "loai_giam"): ["PHAN_TRAM", "SO_TIEN"],
     ("vouchers", "ma_loai_sp_ap_dung"): ["L_LINHKIEN", "L_DESKTOP"],
+    ("vouchers", "pham_vi_san_pham"): ["THEO_LOAI", "SAN_PHAM"],
+    ("vouchers", "doi_tuong_ap_dung"): ["TAT_CA", "HANG_KHACH", "CA_NHAN"],
+    ("vouchers", "kieu_ky_xet_hang"): ["GAN_NHAT", "QUY", "THANG", "NGAY", "KHUNG_GIO"],
 }
 SYSTEM_FIELDS = {"promotions": {"nguoi_tao", "ngay_tao"}, "vouchers": {"ngay_tao"},
                  "customers": {"ngay_tao", "cap_nhat_luc", "luu_tru_luc"}}

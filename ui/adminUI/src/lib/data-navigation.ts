@@ -6,7 +6,7 @@ export const resourceTitles: Record<string, string> = {
   receipts: "Phiếu nhập", "receipt-lines": "Chi tiết phiếu nhập", transfers: "Chuyển kho",
   "transfer-lines": "Chi tiết chuyển kho", orders: "Đơn hàng", "order-lines": "Chi tiết đơn hàng",
   invoices: "Hóa đơn", payments: "Thanh toán", promotions: "Khuyến mãi", vouchers: "Voucher",
-  "voucher-uses": "Sử dụng voucher",
+  "voucher-uses": "Sử dụng voucher", "customer-tiers": "Hạng khách theo chi tiêu",
 };
 export const orderChildren = ["order-lines", "invoices", "payments", "voucher-uses"];
 
