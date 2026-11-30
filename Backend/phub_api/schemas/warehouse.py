@@ -37,7 +37,7 @@ class ReceiptVersion(BaseModel):
     expected_version: str = Field(pattern=r'^[a-f0-9]{64}$')
 
 class ReceiptConfirmVersion(ReceiptVersion):
-    pricing_version: str = Field(pattern=r'^[a-f0-9]{64}$')
+    pricing_version: str | None = Field(None, pattern=r'^[a-f0-9]{64}$', deprecated=True)
 
 
 class ReceiptUpdate(ReceiptCreate, ReceiptVersion):

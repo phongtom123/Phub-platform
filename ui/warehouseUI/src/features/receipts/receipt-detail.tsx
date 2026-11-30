@@ -4,8 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { cents, displayDate, displayMoney, operationKey, receiptStatus, warehouseApi, WarehouseApiError } from "@/src/lib/warehouse-api";
 import { StatusBadge } from "@/src/components/warehouse/ui";
 import type { Receipt } from "./types";
-import { PriceBreakdown } from "./receipt-pricing";
-import { pricingRequest, confirmationMessage, type ReceiptPriceQuote } from "../../../../shared/pricing";
 
 export default function ReceiptDetail({ id }: { id: number }) {
   const [record, setRecord] = useState<Receipt | null>(null); const [loading, setLoading] = useState(true);
@@ -27,9 +25,8 @@ export default function ReceiptDetail({ id }: { id: number }) {
       let body: string;
       if (pending.current?.body.startsWith(`${action}:`)) body = pending.current.body.slice(action.length + 1);
       else if (action === "confirm") {
-        const quote = await pricingRequest<ReceiptPriceQuote>(`receipts/${id}`);
-        if (!window.confirm(confirmationMessage(quote))) return;
-        body = JSON.stringify({ expected_version: record.version, pricing_version: quote.version });
+        if (!window.confirm("Xác nhận nhập kho? Tồn kho sẽ tăng theo phiếu; giá bán sản phẩm được quản lý riêng.")) return;
+        body = JSON.stringify({ expected_version: record.version });
       } else {
         if (!window.confirm("Hủy phiếu nháp này? Tồn kho và giá bán sẽ giữ nguyên.")) return;
         body = JSON.stringify({ expected_version: record.version });
@@ -60,7 +57,6 @@ export default function ReceiptDetail({ id }: { id: number }) {
         {record.lines.map(line => <tr key={line.sku}><td><strong>{line.product_name}</strong><small>{line.sku}</small></td><td>{line.unit}</td><td>{line.quantity.toLocaleString("vi-VN")}</td><td>{displayMoney(cents(line.unit_price))}</td><td>{displayMoney(cents(line.unit_price) * BigInt(line.quantity))}</td></tr>)}
       </tbody></table></div><p className="warehouse-total">Tổng giá trị nhập <strong>{displayMoney(total)}</strong></p></div>
       {record.receipt.trang_thai === "DA_NHAP" && !record.receipt.dinh_gia_da_ap_dung && <p className="warehouse-error">Phiếu được xác nhận bằng luồng cũ; chưa ghi nhận cập nhật giá bán tự động theo định giá mới.</p>}
-      {record.lines.map(line => <PriceBreakdown key={line.sku} sku={line.sku} price={line.pricing ?? null} />)}
       {record.receipt.trang_thai === "DA_NHAP" && <Link className="button" href={`/history?q=${id}`}>Xem lịch sử biến động tồn</Link>}
     </>}
   </section>;

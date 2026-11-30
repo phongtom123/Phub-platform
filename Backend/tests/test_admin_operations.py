@@ -46,6 +46,26 @@ def test_command_only_calls_transaction_rpc_with_server_actor(client):
     assert body['p_body'] == {'_expected_status': None}
 
 
+def test_receipt_confirm_no_longer_requires_a_price_preview(client):
+    http, state = client
+    response = http.post('/api/admin/operations/receipts',
+                         json={'action': 'confirm', 'record_id': '1', 'data': {}},
+                         headers={'Origin': 'http://localhost:3000', 'Idempotency-Key': str(uuid4())})
+    assert response.status_code == 200
+    assert state['calls'][0][0].endswith('/rpc/priced_receipt_v1')
+    assert 'pricing_version' not in state['calls'][0][1]['p_body']
+
+
+def test_receipt_lines_reject_markup_and_tax_overrides(client):
+    http, state = client
+    response = http.post('/api/admin/operations/receipts',
+                         json={'action': 'lines', 'record_id': '1', 'data': {'lines': [
+                             {'sku': 'SKU1', 'quantity': 1, 'unit_price': '100', 'markup_rate': '20', 'taxes': []}]}},
+                         headers={'Origin': 'http://localhost:3000', 'Idempotency-Key': str(uuid4())})
+    assert response.status_code == 422
+    assert state['calls'] == []
+
+
 @pytest.mark.parametrize('action', ['create', 'lines', 'dispatch', 'receive', 'cancel'])
 def test_transfers_are_disabled_before_any_database_call(client, action):
     http, state = client

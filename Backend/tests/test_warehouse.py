@@ -76,7 +76,7 @@ def test_create_edit_confirm_cancel_are_atomic_rpc_commands(warehouse_client):
     assert client.post('/api/warehouse/receipts', json=document(), headers=headers()).status_code == 201
     assert client.patch('/api/warehouse/receipts/-5', json=document(expected_version='a' * 64), headers=headers()).status_code == 200
     for action in ['confirm', 'cancel']:
-        assert client.post(f'/api/warehouse/receipts/-5/{action}', json={'expected_version': 'a' * 64, **({'pricing_version': 'b' * 64} if action == 'confirm' else {})}, headers=headers()).status_code == 200
+        assert client.post(f'/api/warehouse/receipts/-5/{action}', json={'expected_version': 'a' * 64}, headers=headers()).status_code == 200
     assert [body['p_action'] for _, body in state['calls']] == ['create', 'update', 'confirm', 'cancel']
     assert all(path.endswith('/rpc/priced_receipt_v1') and body['p_actor'] == 'STAFF' and body['p_portal'] == 'WAREHOUSE' for path, body in state['calls'])
     assert state['calls'][0][1]['p_id'] is None

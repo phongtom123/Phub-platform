@@ -6,6 +6,13 @@ Không sửa snapshot thủ công để thêm một endpoint chưa có code.
 
 Thanh toán demo bằng nút bypass: [cách bật và luồng xử lý](PAYMENT-BYPASS.md).
 
+Từ 30/11/2026, giá bán được nhân viên nhập trực tiếp tại mục **Sản phẩm**
+(`gia_ban_hien_tai`, giá trước thuế). Phiếu nhập ghi nhận giá nhập và số lượng;
+xác nhận phiếu chỉ tăng tồn kho, không tự cộng lãi hoặc đổi giá bán.
+Migration `manual_product_sale_prices` giữ nguyên giá hiện có và dữ liệu định giá
+lịch sử; không cần bổ sung tỷ lệ lãi cho phiếu cũ. API xác nhận không còn yêu cầu
+`pricing_version` (vẫn nhận trường này từ client cũ để tương thích).
+
 ## Mở Swagger
 
 Từ thư mục repository:
