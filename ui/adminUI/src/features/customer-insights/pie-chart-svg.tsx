@@ -37,10 +37,11 @@ export function PieChartSVG({
   onSliceClick,
   interactiveHint,
 }: PieChartSVGProps) {
-  const [activeLabel, setActiveLabel] = useState<string | null>(null);
+  const [pinnedLabel, setPinnedLabel] = useState<string | null>(null);
+  const [hoveredLabel, setHoveredLabel] = useState<string | null>(null);
 
   const handleToggle = (label: string) => {
-    setActiveLabel((prev) => (prev === label ? null : label));
+    setPinnedLabel((prev) => (prev === label ? null : label));
     if (onSliceClick) onSliceClick(label);
   };
 
@@ -92,7 +93,10 @@ export function PieChartSVG({
     };
   });
 
-  const effectiveActive = selectedLabel && selectedLabel !== "Tất cả" ? selectedLabel : activeLabel;
+  const effectivePinned = selectedLabel !== null
+    ? (selectedLabel !== "Tất cả" ? selectedLabel : null)
+    : pinnedLabel;
+  const effectiveActive = effectivePinned ?? hoveredLabel;
   const activeSlice = effectiveActive !== null ? slices.find((s) => s.label === effectiveActive) || null : null;
   const displayCenterLabel = activeSlice
     ? activeSlice.value.toLocaleString("vi-VN")
@@ -134,12 +138,12 @@ export function PieChartSVG({
             ) : (
               paths.map((p) => {
                 const isActive = effectiveActive === p.slice.label;
-                const isSelected = selectedLabel === p.slice.label;
-                const hasSelection = Boolean(effectiveActive);
+                const isPinned = effectivePinned === p.slice.label;
+                const hasActive = Boolean(effectiveActive);
 
                 let opacity = 1;
-                if (hasSelection) {
-                  opacity = isActive ? 1 : 0.35;
+                if (hasActive) {
+                  opacity = isActive ? 1 : (effectivePinned ? 0.35 : 0.55);
                 }
 
                 if (p.isSingle) {
@@ -157,6 +161,8 @@ export function PieChartSVG({
                         transition: "opacity 0.2s, stroke-width 0.2s",
                         cursor: "pointer",
                       }}
+                      onMouseEnter={() => setHoveredLabel(p.slice.label)}
+                      onMouseLeave={() => setHoveredLabel(null)}
                       onClick={() => handleToggle(p.slice.label)}
                     >
                       <title>{`${p.slice.label}: ${p.slice.value.toLocaleString("vi-VN")} (100%)`}</title>
@@ -169,13 +175,15 @@ export function PieChartSVG({
                     key={p.idx}
                     d={p.d}
                     fill={p.slice.color}
-                    stroke={isSelected || isActive ? "#14a800" : "#ffffff"}
-                    strokeWidth={isSelected || isActive ? 3 : 1.5}
+                    stroke={isPinned ? "#14a800" : "#ffffff"}
+                    strokeWidth={isPinned ? 3 : 1.5}
                     opacity={opacity}
                     style={{
                       transition: "opacity 0.2s, transform 0.2s, stroke 0.2s",
                       cursor: "pointer",
                     }}
+                    onMouseEnter={() => setHoveredLabel(p.slice.label)}
+                    onMouseLeave={() => setHoveredLabel(null)}
                     onClick={() => handleToggle(p.slice.label)}
                   >
                     <title>{`${p.slice.label}: ${p.slice.value.toLocaleString("vi-VN")} (${p.slice.percentage ?? ((p.slice.value / total) * 100).toFixed(1)}%)`}</title>
@@ -214,7 +222,7 @@ export function PieChartSVG({
           ) : (
             slices.map((s) => {
               const isActive = effectiveActive === s.label;
-              const isSelected = selectedLabel === s.label;
+              const isPinned = effectivePinned === s.label;
               const pct =
                 s.percentage !== undefined
                   ? s.percentage
@@ -227,9 +235,11 @@ export function PieChartSVG({
                   key={s.label}
                   className={`${styles.pieLegendRow} ${styles.pieLegendRowClickable} ${
                     isActive ? styles.pieLegendRowActive : ""
-                  } ${isSelected ? styles.pieLegendRowSelected : ""}`}
+                  } ${isPinned ? styles.pieLegendRowSelected : ""}`}
+                  onMouseEnter={() => setHoveredLabel(s.label)}
+                  onMouseLeave={() => setHoveredLabel(null)}
                   onClick={() => handleToggle(s.label)}
-                  title={`Nhấp để xem thông tin ${s.label}`}
+                  title={`Di chuột để xem nhanh · nhấn để cố định ${s.label}`}
                 >
                   <div className={styles.pieLegendLeft}>
                     <span

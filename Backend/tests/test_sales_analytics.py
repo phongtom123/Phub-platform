@@ -85,6 +85,21 @@ class FakeRepository:
             {"ma_donhang": "DH3", "so_tien": "990000.00", "loai_giao_dich": "THU", "phuong_thuc": "CHUYEN_KHOAN", "trang_thai": "CHO_XU_LY"},
             {"ma_donhang": "DH4", "so_tien": "8800000.00", "loai_giao_dich": "THU", "phuong_thuc": "THE", "trang_thai": "THANH_CONG"},
         ]
+        self._receipts = [
+            {"ma_phieu_nhap": 1, "ngay_tao": "2026-04-10T08:00:00+07:00", "ngay_nhap": "2026-04-12T09:00:00+07:00",
+             "trang_thai": "DA_NHAP", "lines": [{"so_luong_nhap": 2, "gia_nhap": "10000000.00"}]},
+            {"ma_phieu_nhap": 2, "ngay_tao": "2025-11-05T08:00:00+07:00", "ngay_nhap": "2025-11-06T09:00:00+07:00",
+             "trang_thai": "DA_NHAP", "lines": [{"so_luong_nhap": 3, "gia_nhap": "2000000.00"}]},
+            {"ma_phieu_nhap": 3, "ngay_tao": "2026-05-01T08:00:00+07:00", "ngay_nhap": None,
+             "trang_thai": "NHAP", "lines": [{"so_luong_nhap": 99, "gia_nhap": "5000000.00"}]},
+        ]
+        self._employees = [
+            {"ma_nhan_vien": "NV1", "ho_ten": "Nguyễn Văn A"},
+            {"ma_nhan_vien": "NV2", "ho_ten": "Trần Thị B"},
+        ]
+        self._customers = [
+            {"ma_kh": "KH1", "ten_kh": "Lê Minh C", "sdt": "0901234567"},
+        ]
 
     def products(self):
         return self._products
@@ -123,6 +138,16 @@ class FakeRepository:
                                   "lines": [strip(l) for l in self._lines if l["ma_donhang"] == inv["ma_donhang"]],
                                   "payments": [strip(p) for p in self._payments if p["ma_donhang"] == inv["ma_donhang"]]}}
                 for inv in self._invoices]
+
+    def confirmed_receipts(self):
+        self.calls.append(("confirmed_receipts",))
+        return [r for r in self._receipts if r["trang_thai"] == "DA_NHAP"]
+
+    def employees(self):
+        return self._employees
+
+    def customers(self):
+        return self._customers
 
 
 @pytest.fixture(autouse=True)
@@ -487,3 +512,78 @@ def test_price_ranges_and_brands_carry_matching_category_breakdowns(make_client)
     # A sold SKU missing from the catalog counts under "Chưa có thương hiệu" / "Khác", like the brand row.
     no_brand = {c["category_id"]: c for c in brands["Chưa có thương hiệu"]["categories"]}
     assert (no_brand["KHAC"]["quantity_sold"], no_brand["RAM"]["product_count"]) == (2, 1)
+
+
+FINANCIAL_ENDPOINT = "/api/crm/analytics/financial-overview"
+
+
+def test_financial_overview_multi_year_cashflow_quarters_employees_and_customers(make_client):
+    repo = FakeRepository()
+    repo._invoices[0]["nguoi_lap"] = "NV1"
+    repo._invoices[0]["order"]["ma_nhan_vien"] = "NV1"
+    repo._invoices[0]["order"]["ma_kh"] = "KH1"
+    repo._invoices[1]["nguoi_lap"] = "NV2"
+    repo._invoices[1]["order"]["ma_kh"] = None
+    repo._invoices.append({
+        "ma_hoadon": "HD-2025", "ma_donhang": "DH-2025", "thoi_gian_lap": "2025-02-15T10:00:00+07:00",
+        "nguon_lap": "QUAN_TRI", "nguoi_lap": "NV1",
+        "tong_tien_giam": "0.00", "tong_tien_truoc_thue": "10000000.00",
+        "tong_tien_thue": "1000000.00", "tong_tien_sau_thue": "11000000.00",
+        "order": {"trang_thai": "HOAN_THANH", "kenh_ban": "TAI_QUAY", "ma_kh": "KH1", "ma_nhan_vien": "NV1"},
+    })
+    repo._lines.append({"ma_donhang": "DH-2025", "sku": "RAM", "ten_sp_luc_ban": "RAM 32GB", "so_luong": 2,
+                        "don_gia": "5000000.00", "giam_gia": "0.00", "giam_gia_voucher": "0.00"})
+    repo._payments.append({"ma_donhang": "DH-2025", "so_tien": "11000000.00", "loai_giao_dich": "THU",
+                           "phuong_thuc": "TIEN_MAT", "trang_thai": "THANH_CONG"})
+
+    client, _ = make_client(repo=repo)
+    response = client.get(FINANCIAL_ENDPOINT)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["current_year"] == 2026
+
+    by_year = {row["year"]: row for row in data["yearly"]}
+    assert list(by_year) == [2026, 2025]
+    # 2026: income 27.5M + (4M - 1M) = 30.5M; expense = 2 * 10M = 20M (draft NHAP excluded); net = 10.5M
+    assert (by_year[2026]["total_income"], by_year[2026]["total_expense"], by_year[2026]["net_amount"]) == (
+        "30500000.00", "20000000.00", "10500000.00")
+    assert by_year[2026]["quarters"] == ["0.00", "33400000.00", "0.00", "0.00"]
+    # 2025: income 11M; expense = 3 * 2M = 6M; net = 5M; Q1 pre_tax = 10M
+    assert (by_year[2025]["total_income"], by_year[2025]["total_expense"], by_year[2025]["net_amount"]) == (
+        "11000000.00", "6000000.00", "5000000.00")
+    assert by_year[2025]["quarters"] == ["10000000.00", "0.00", "0.00", "0.00"]
+    assert (data["totals"]["total_income"], data["totals"]["total_expense"], data["totals"]["net_amount"]) == (
+        "41500000.00", "26000000.00", "15500000.00")
+
+    emps = {e["employee_id"]: e for e in data["by_employee"]}
+    assert emps["NV1"]["name"] == "Nguyễn Văn A"
+    assert emps["NV1"]["total_amount"] == "38500000.00"
+    assert emps["NV2"]["name"] == "Trần Thị B"
+    assert emps[None]["name"] == "Hệ thống / Chưa phân công"
+
+    custs = {c["customer_id"]: c for c in data["by_customer"]}
+    assert (custs["KH1"]["name"], custs["KH1"]["phone"], custs["KH1"]["total_amount"]) == ("Lê Minh C", "0901234567", "38500000.00")
+    assert custs[None]["name"] == "Khách vãng lai"
+
+    # Filtering employee & customer tables to 2026 keeps multi-year yearly table intact.
+    scoped = client.get(f"{FINANCIAL_ENDPOINT}?start=2026-01-01&end=2026-07-10").json()
+    assert len(scoped["yearly"]) == 2
+    scoped_emps = {e["employee_id"]: e for e in scoped["by_employee"]}
+    assert scoped_emps["NV1"]["total_amount"] == "27500000.00"
+
+    # Reconciliation: 2026 yearly row matches product_invoice_insights for 2026 and sums across employees & customers.
+    insights_2026 = client.get(f"{ENDPOINT}?period=quarter&start=2026-01-01&end=2026-07-10").json()
+    # Filter FakeRepository invoices to 2026 for comparison against insights_2026 summary
+    assert sum(float(q) for q in by_year[2026]["quarters"]) == float(by_year[2026]["product_sales"])
+    assert sum(float(e["total_amount"]) for e in scoped["by_employee"]) == float(by_year[2026]["invoiced_sales"])
+    assert sum(float(c["total_amount"]) for c in scoped["by_customer"]) == float(by_year[2026]["invoiced_sales"])
+    assert sum(float(e["collected_amount"]) for e in scoped["by_employee"]) == float(by_year[2026]["total_income"])
+    assert sum(float(c["collected_amount"]) for c in scoped["by_customer"]) == float(by_year[2026]["total_income"])
+    assert insights_2026["invoice_summary"]["valid_invoices"] >= by_year[2026]["invoice_count"]
+
+
+def test_financial_overview_guards(make_client):
+    staff_client, _ = make_client(user=STAFF)
+    assert staff_client.get(FINANCIAL_ENDPOINT).status_code == 403
+    admin_client, _ = make_client()
+    assert admin_client.get(f"{FINANCIAL_ENDPOINT}?start=2026-07-11").status_code == 422

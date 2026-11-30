@@ -6,7 +6,12 @@ from fastapi import APIRouter, Depends, Query, Response
 from phub_api.dependencies.crm_analytics import get_analytics_service, get_sales_analytics_service
 from phub_api.schemas.api_contracts import READ_ERRORS, error_response
 from phub_api.schemas.crm_analytics import CustomerInsightsReport
-from phub_api.schemas.sales_analytics import ProductInvoiceInsightsReport, ProductSalesReport, ProductStockList
+from phub_api.schemas.sales_analytics import (
+    FinancialOverviewReport,
+    ProductInvoiceInsightsReport,
+    ProductSalesReport,
+    ProductStockList,
+)
 from phub_api.services.crm_analytics import CrmAnalyticsService
 from phub_api.services.sales_analytics import SalesAnalyticsService
 
@@ -74,3 +79,15 @@ def product_stock(
     response.headers["Cache-Control"] = "no-store"
     return service.product_stock(view=view, status=status, category=category or None, q=q, start=start, end=end,
                                  page=page, page_size=page_size)
+
+
+@router.get("/financial-overview", response_model=FinancialOverviewReport, responses=READ_ERRORS,
+            summary="Tổng hợp thu - chi nhiều năm, doanh số sản phẩm theo quý các năm, và bán hàng theo nhân viên/khách hàng (ADMIN)")
+def financial_overview(
+    service: SalesService,
+    response: Response,
+    start: date | None = Query(None, description="Ngày bắt đầu lọc bảng nhân viên và khách hàng (tùy chọn)"),
+    end: date | None = Query(None, description="Ngày kết thúc lọc bảng nhân viên và khách hàng (tùy chọn)"),
+):
+    response.headers["Cache-Control"] = "no-store"
+    return service.financial_overview(start=start, end=end)

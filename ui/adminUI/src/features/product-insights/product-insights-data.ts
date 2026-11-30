@@ -102,6 +102,9 @@ export function yearRange(year: number, now = new Date()): InsightsRange {
   return { start, end: yearEnd > today ? today : yearEnd };
 }
 
+export type MonthNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
+export const MONTHS: MonthNumber[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+
 /** Calendar quarter range clamped to today (Vietnam time); null when the quarter has not started yet. */
 export function quarterRange(year: number, quarter: 1 | 2 | 3 | 4, now = new Date()): InsightsRange | null {
   const today = vietnamDay(now)!;
@@ -110,6 +113,27 @@ export function quarterRange(year: number, quarter: 1 | 2 | 3 | 4, now = new Dat
   if (start > today) return null;
   const last = new Date(Date.UTC(year, firstMonth + 2, 0)).toISOString().slice(0, 10);
   return { start, end: last > today ? today : last };
+}
+
+/** Calendar range from `fromMonth` through `toMonth` inclusive, clamped to today (Vietnam time); null if `fromMonth` has not started yet. */
+export function monthSpanRange(
+  year: number,
+  fromMonth: MonthNumber,
+  toMonth: MonthNumber = fromMonth,
+  now = new Date(),
+): InsightsRange | null {
+  const startMonth = Math.min(fromMonth, toMonth) as MonthNumber;
+  const endMonth = Math.max(fromMonth, toMonth) as MonthNumber;
+  const today = vietnamDay(now)!;
+  const start = `${year}-${String(startMonth).padStart(2, "0")}-01`;
+  if (start > today) return null;
+  const last = new Date(Date.UTC(year, endMonth, 0)).toISOString().slice(0, 10);
+  return { start, end: last > today ? today : last };
+}
+
+/** Calendar month range clamped to today (Vietnam time); null when the month has not started yet. */
+export function monthRange(year: number, month: MonthNumber, now = new Date()): InsightsRange | null {
+  return monthSpanRange(year, month, month, now);
 }
 
 export type QuarterSlot<T> = { quarter: 1 | 2 | 3 | 4; key: string; label: string; data: T | null };
@@ -310,4 +334,90 @@ export async function fetchAllProducts(range: InsightsRange, signal?: AbortSigna
     }
   }
   throw new Error("Danh sách sản phẩm quá lớn để xuất một lần.");
+}
+
+export type YearlyCashflowItem = {
+  year: number;
+  total_income: string;
+  invoiced_sales: string;
+  product_sales: string;
+  total_expense: string;
+  net_amount: string;
+  invoice_count: number;
+  receipt_count: number;
+  quarters: [string, string, string, string];
+};
+
+export type FinancialTotals = {
+  total_income: string;
+  invoiced_sales: string;
+  product_sales: string;
+  total_expense: string;
+  net_amount: string;
+  invoice_count: number;
+  receipt_count: number;
+};
+
+export type EmployeeSalesItem = {
+  employee_id: string | null;
+  name: string;
+  invoice_count: number;
+  items_sold: number;
+  pre_tax_amount: string;
+  total_amount: string;
+  collected_amount: string;
+};
+
+export type CustomerSalesItem = {
+  customer_id: string | null;
+  name: string;
+  phone: string | null;
+  invoice_count: number;
+  items_sold: number;
+  pre_tax_amount: string;
+  total_amount: string;
+  collected_amount: string;
+};
+
+export type FinancialOverviewReport = {
+  start: string | null;
+  end: string | null;
+  current_year: number;
+  totals: FinancialTotals;
+  yearly: YearlyCashflowItem[];
+  by_employee: EmployeeSalesItem[];
+  by_customer: CustomerSalesItem[];
+};
+
+export function validFinancialOverview(body: unknown, range: InsightsRange): body is FinancialOverviewReport {
+  const r = body as FinancialOverviewReport | null;
+  if (!r || typeof r !== "object" || r.start !== range.start || r.end !== range.end || !Number.isSafeInteger(r.current_year)) return false;
+  const t = r.totals;
+  if (!t || ![t.total_income, t.invoiced_sales, t.product_sales, t.total_expense, t.net_amount].every(money) ||
+    !count(t.invoice_count) || !count(t.receipt_count)) return false;
+  return list(r.yearly, row => Number.isSafeInteger(row.year) &&
+    [row.total_income, row.invoiced_sales, row.product_sales, row.total_expense, row.net_amount].every(money) &&
+    count(row.invoice_count) && count(row.receipt_count) &&
+    Array.isArray(row.quarters) && row.quarters.length === 4 && row.quarters.every(money)) &&
+    list(r.by_employee, row => (row.employee_id === null || typeof row.employee_id === "string") && typeof row.name === "string" &&
+      count(row.invoice_count) && count(row.items_sold) && [row.pre_tax_amount, row.total_amount, row.collected_amount].every(money)) &&
+    list(r.by_customer, row => (row.customer_id === null || typeof row.customer_id === "string") && typeof row.name === "string" &&
+      (row.phone === null || typeof row.phone === "string") && count(row.invoice_count) && count(row.items_sold) &&
+      [row.pre_tax_amount, row.total_amount, row.collected_amount].every(money));
+}
+
+export async function fetchFinancialOverview(range: InsightsRange, signal?: AbortSignal): Promise<FinancialOverviewReport> {
+  const params = new URLSearchParams();
+  if (range.start) params.set("start", range.start);
+  if (range.end) params.set("end", range.end);
+  const qs = params.toString();
+  const response = await adminFetch(`/api/backend/crm/analytics/financial-overview${qs ? `?${qs}` : ""}`, { signal, cache: "no-store" });
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(response.status === 404
+      ? "Backend chưa có API tổng hợp thu chi nhiều năm. Cần cập nhật backend mới."
+      : typeof body?.detail === "string" ? body.detail : "Không thể tải bảng tổng hợp thu chi.");
+  }
+  if (!validFinancialOverview(body, range)) throw new Error("API trả về dữ liệu tổng hợp thu chi không hợp lệ. Vui lòng thử lại.");
+  return body;
 }

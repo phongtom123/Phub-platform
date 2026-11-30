@@ -595,3 +595,175 @@ class SalesAnalyticsService:
                        "revenue": format_money(r["revenue"]),
                        "value_percentage": percent(r["inventory_value"], total_value)} for r in rows[first:first + page_size]],
         }
+
+    def financial_overview(self, start: date | None = None, end: date | None = None):
+        """Multi-year income/expense/net cashflow, quarterly product sales by year, and sales by employee & customer."""
+        if self.actor.role != "ADMIN":
+            raise HTTPException(403, "Chỉ quản trị viên mới có quyền xem thống kê sản phẩm và hóa đơn.")
+        validate_report_dates(start, end)
+
+        reads = {
+            "invoices": ANALYTICS_READS.submit(self.repository.invoices),
+            "receipts": ANALYTICS_READS.submit(self.repository.confirmed_receipts),
+            "employees": ANALYTICS_READS.submit(self.repository.employees),
+            "customers": ANALYTICS_READS.submit(self.repository.customers),
+        }
+        try:
+            invoices = reads["invoices"].result() or []
+            receipts = reads["receipts"].result() or []
+            employees = {e["ma_nhan_vien"]: e for e in (reads["employees"].result() or []) if e.get("ma_nhan_vien")}
+            customers = {c["ma_kh"]: c for c in (reads["customers"].result() or []) if c.get("ma_kh")}
+        finally:
+            for future in reads.values():
+                future.cancel()
+
+        current_year = vietnam_today().year
+
+        def blank_year():
+            return {
+                "total_income": ZERO,
+                "invoiced_sales": ZERO,
+                "product_sales": ZERO,
+                "total_expense": ZERO,
+                "invoice_count": 0,
+                "receipt_count": 0,
+                "quarters": [ZERO, ZERO, ZERO, ZERO],
+            }
+
+        years: dict[int, dict] = {current_year: blank_year()}
+        by_employee: dict[str | None, dict] = {}
+        by_customer: dict[str | None, dict] = {}
+
+        for inv in invoices:
+            order = inv.get("order") or {}
+            if order.get("trang_thai") == "HUY":
+                continue
+            issued = local_datetime(inv.get("thoi_gian_lap"))
+            if issued is None:
+                continue
+
+            paid = ZERO
+            for pay in (order.get("payments") or []):
+                if pay.get("trang_thai") != "THANH_CONG":
+                    continue
+                amount = money(pay.get("so_tien"))
+                if pay.get("loai_giao_dich") == "HOAN_TIEN":
+                    paid -= amount
+                elif pay.get("loai_giao_dich") == "THU":
+                    paid += amount
+            collected = max(ZERO, paid)
+            pre_tax = money(inv.get("tong_tien_truoc_thue"))
+            after_tax = money(inv.get("tong_tien_sau_thue"))
+            qty = sum(int(line.get("so_luong") or 0) for line in (order.get("lines") or []))
+
+            y_bucket = years.setdefault(issued.year, blank_year())
+            y_bucket["total_income"] += collected
+            y_bucket["invoiced_sales"] += after_tax
+            y_bucket["product_sales"] += pre_tax
+            y_bucket["invoice_count"] += 1
+            y_bucket["quarters"][(issued.month - 1) // 3] += pre_tax
+
+            issued_day = issued.date()
+            if (start and issued_day < start) or (end and issued_day > end):
+                continue
+
+            emp_id = order.get("ma_nhan_vien") or inv.get("nguoi_lap") or None
+            emp = by_employee.setdefault(emp_id, {
+                "employee_id": emp_id,
+                "name": (employees.get(emp_id) or {}).get("ho_ten") or emp_id if emp_id else "Hệ thống / Chưa phân công",
+                "invoice_count": 0,
+                "items_sold": 0,
+                "pre_tax_amount": ZERO,
+                "total_amount": ZERO,
+                "collected_amount": ZERO,
+            })
+            emp["invoice_count"] += 1
+            emp["items_sold"] += qty
+            emp["pre_tax_amount"] += pre_tax
+            emp["total_amount"] += after_tax
+            emp["collected_amount"] += collected
+
+            cust_id = order.get("ma_kh") or None
+            cust_record = customers.get(cust_id) if cust_id else None
+            cust = by_customer.setdefault(cust_id, {
+                "customer_id": cust_id,
+                "name": (cust_record or {}).get("ten_kh") or cust_id if cust_id else "Khách vãng lai",
+                "phone": (cust_record or {}).get("sdt") if cust_record else None,
+                "invoice_count": 0,
+                "items_sold": 0,
+                "pre_tax_amount": ZERO,
+                "total_amount": ZERO,
+                "collected_amount": ZERO,
+            })
+            cust["invoice_count"] += 1
+            cust["items_sold"] += qty
+            cust["pre_tax_amount"] += pre_tax
+            cust["total_amount"] += after_tax
+            cust["collected_amount"] += collected
+
+        for receipt in receipts:
+            if receipt.get("trang_thai") != "DA_NHAP":
+                continue
+            dt = local_datetime(receipt.get("ngay_nhap")) or local_datetime(receipt.get("ngay_tao"))
+            if dt is None:
+                continue
+            cost = sum((int(line.get("so_luong_nhap") or 0) * money(line.get("gia_nhap"))
+                        for line in (receipt.get("lines") or [])), ZERO)
+            y_bucket = years.setdefault(dt.year, blank_year())
+            y_bucket["total_expense"] += cost
+            y_bucket["receipt_count"] += 1
+
+        yearly_rows = []
+        tot_income = tot_invoiced = tot_product = tot_expense = ZERO
+        tot_invoices = tot_receipts = 0
+        for year in sorted(years.keys(), reverse=True):
+            b = years[year]
+            net = b["total_income"] - b["total_expense"]
+            tot_income += b["total_income"]
+            tot_invoiced += b["invoiced_sales"]
+            tot_product += b["product_sales"]
+            tot_expense += b["total_expense"]
+            tot_invoices += b["invoice_count"]
+            tot_receipts += b["receipt_count"]
+            yearly_rows.append({
+                "year": year,
+                "total_income": format_money(b["total_income"]),
+                "invoiced_sales": format_money(b["invoiced_sales"]),
+                "product_sales": format_money(b["product_sales"]),
+                "total_expense": format_money(b["total_expense"]),
+                "net_amount": format_money(net),
+                "invoice_count": b["invoice_count"],
+                "receipt_count": b["receipt_count"],
+                "quarters": [format_money(q) for q in b["quarters"]],
+            })
+
+        emp_rows = sorted(by_employee.values(), key=lambda r: (-r["total_amount"], -r["invoice_count"], search_key(r["name"])))
+        cust_rows = sorted(by_customer.values(), key=lambda r: (-r["total_amount"], -r["invoice_count"], search_key(r["name"])))
+
+        return {
+            "start": start,
+            "end": end,
+            "current_year": current_year,
+            "totals": {
+                "total_income": format_money(tot_income),
+                "invoiced_sales": format_money(tot_invoiced),
+                "product_sales": format_money(tot_product),
+                "total_expense": format_money(tot_expense),
+                "net_amount": format_money(tot_income - tot_expense),
+                "invoice_count": tot_invoices,
+                "receipt_count": tot_receipts,
+            },
+            "yearly": yearly_rows,
+            "by_employee": [{
+                **r,
+                "pre_tax_amount": format_money(r["pre_tax_amount"]),
+                "total_amount": format_money(r["total_amount"]),
+                "collected_amount": format_money(r["collected_amount"]),
+            } for r in emp_rows],
+            "by_customer": [{
+                **r,
+                "pre_tax_amount": format_money(r["pre_tax_amount"]),
+                "total_amount": format_money(r["total_amount"]),
+                "collected_amount": format_money(r["collected_amount"]),
+            } for r in cust_rows],
+        }

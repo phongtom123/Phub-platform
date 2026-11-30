@@ -220,3 +220,56 @@ class ProductStockList(BaseModel):
     warehouses: list[StockListWarehouse] = Field(description="Tồn theo kho đang hoạt động của các sản phẩm khớp bộ lọc")
     categories: list[StockListCategory] = Field(description="Các loại sản phẩm để lọc")
     items: list[StockListItem]
+
+
+class YearlyCashflowItem(BaseModel):
+    year: int
+    total_income: str = Field(description="Tổng thực thu (THU thành công trừ HOAN_TIEN thành công) của hóa đơn đơn chưa hủy")
+    invoiced_sales: str = Field(description="Tổng tiền bán hàng sau thuế trên hóa đơn đơn chưa hủy")
+    product_sales: str = Field(description="Tổng tiền bán sản phẩm trước thuế, sau giảm giá")
+    total_expense: str = Field(description="Tổng chi nhập hàng từ các phiếu nhập trạng thái DA_NHAP")
+    net_amount: str = Field(description="Thu − Chi = total_income − total_expense")
+    invoice_count: int
+    receipt_count: int
+    quarters: list[str] = Field(description="4 phần tử [Quý 1..Quý 4]: tổng tiền bán sản phẩm (trước thuế) từng quý")
+
+
+class FinancialTotals(BaseModel):
+    total_income: str
+    invoiced_sales: str
+    product_sales: str
+    total_expense: str
+    net_amount: str
+    invoice_count: int
+    receipt_count: int
+
+
+class EmployeeSalesItem(BaseModel):
+    employee_id: str | None
+    name: str
+    invoice_count: int
+    items_sold: int
+    pre_tax_amount: str
+    total_amount: str
+    collected_amount: str
+
+
+class CustomerSalesItem(BaseModel):
+    customer_id: str | None
+    name: str
+    phone: str | None
+    invoice_count: int
+    items_sold: int
+    pre_tax_amount: str
+    total_amount: str
+    collected_amount: str
+
+
+class FinancialOverviewReport(BaseModel):
+    start: date | None
+    end: date | None
+    current_year: int
+    totals: FinancialTotals
+    yearly: list[YearlyCashflowItem]
+    by_employee: list[EmployeeSalesItem]
+    by_customer: list[CustomerSalesItem]

@@ -272,3 +272,65 @@ test("each tile opens the filter that reproduces its number", () => {
   const { STOCK_VIEW_DEFAULT_STATUS } = load();
   assert.deepEqual({ ...STOCK_VIEW_DEFAULT_STATUS }, { products: "ACTIVE", stock: "ALL", low: "ACTIVE", value: "ACTIVE", sales: "ALL" });
 });
+
+test("yearRange, quarterRange, monthRange, monthSpanRange and fourQuarterSlots clamp to Vietnam today and map 4 fixed quarters", () => {
+  const { yearRange, quarterRange, monthRange, monthSpanRange, fourQuarterSlots } = load();
+  const now = new Date("2026-08-15T03:00:00Z"); // 2026-08-15 in Vietnam (Q3)
+  assert.deepEqual({ ...yearRange(2025, now) }, { start: "2025-01-01", end: "2025-12-31" });
+  assert.deepEqual({ ...yearRange(2026, now) }, { start: "2026-01-01", end: "2026-08-15" });
+  assert.deepEqual({ ...quarterRange(2026, 1, now) }, { start: "2026-01-01", end: "2026-03-31" });
+  assert.deepEqual({ ...quarterRange(2026, 2, now) }, { start: "2026-04-01", end: "2026-06-30" });
+  assert.deepEqual({ ...quarterRange(2026, 3, now) }, { start: "2026-07-01", end: "2026-08-15" });
+  assert.equal(quarterRange(2026, 4, now), null);
+  assert.deepEqual({ ...monthRange(2024, 2, now) }, { start: "2024-02-01", end: "2024-02-29" });
+  assert.deepEqual({ ...monthRange(2026, 2, now) }, { start: "2026-02-01", end: "2026-02-28" });
+  assert.deepEqual({ ...monthRange(2026, 8, now) }, { start: "2026-08-01", end: "2026-08-15" });
+  assert.equal(monthRange(2026, 9, now), null);
+  assert.deepEqual({ ...monthSpanRange(2026, 3, 6, now) }, { start: "2026-03-01", end: "2026-06-30" });
+  assert.deepEqual({ ...monthSpanRange(2026, 3, 8, now) }, { start: "2026-03-01", end: "2026-08-15" });
+  assert.deepEqual({ ...monthSpanRange(2025, 3, 8, now) }, { start: "2025-03-01", end: "2025-08-31" });
+  assert.deepEqual({ ...monthSpanRange(2025, 8, 3, now) }, { start: "2025-03-01", end: "2025-08-31" });
+  assert.equal(monthSpanRange(2026, 9, 11, now), null);
+  const slots = fourQuarterSlots([{ period: "2026-Q1", quantity: 5 }, { period: "2026-Q3", quantity: 9 }], 2026);
+  assert.deepEqual(Array.from(slots, s => [s.key, s.data?.quantity ?? null]), [
+    ["2026-Q1", 5],
+    ["2026-Q2", null],
+    ["2026-Q3", 9],
+    ["2026-Q4", null],
+  ]);
+});
+
+test("fetchFinancialOverview sends range, accepts valid response, rejects invalid payload", async () => {
+  const payload = {
+    start: "2026-01-01",
+    end: "2026-11-30",
+    current_year: 2026,
+    totals: {
+      total_income: "41500000.00", invoiced_sales: "47740000.00", product_sales: "43400000.00",
+      total_expense: "26000000.00", net_amount: "15500000.00", invoice_count: 4, receipt_count: 2,
+    },
+    yearly: [{
+      year: 2026, total_income: "30500000.00", invoiced_sales: "36740000.00", product_sales: "33400000.00",
+      total_expense: "20000000.00", net_amount: "10500000.00", invoice_count: 3, receipt_count: 1,
+      quarters: ["0.00", "33400000.00", "0.00", "0.00"],
+    }],
+    by_employee: [{
+      employee_id: "NV1", name: "Nguyễn Văn A", invoice_count: 1, items_sold: 1,
+      pre_tax_amount: "25000000.00", total_amount: "27500000.00", collected_amount: "27500000.00",
+    }],
+    by_customer: [{
+      customer_id: "KH1", name: "Lê Minh C", phone: "0901234567", invoice_count: 1, items_sold: 1,
+      pre_tax_amount: "25000000.00", total_amount: "27500000.00", collected_amount: "27500000.00",
+    }],
+  };
+  let requestedUrl = "";
+  const { fetchFinancialOverview } = load(async url => { requestedUrl = String(url); return Response.json(payload); });
+  const result = await fetchFinancialOverview({ start: "2026-01-01", end: "2026-11-30" });
+  assert.match(requestedUrl, /\/api\/backend\/crm\/analytics\/financial-overview\?start=2026-01-01&end=2026-11-30/);
+  assert.equal(result.totals.net_amount, "15500000.00");
+
+  const broken = structuredClone(payload);
+  broken.yearly[0].quarters = ["0.00", "0.00"];
+  const { fetchFinancialOverview: badFetch } = load(async () => Response.json(broken));
+  await assert.rejects(() => badFetch({ start: "2026-01-01", end: "2026-11-30" }), /không hợp lệ/);
+});

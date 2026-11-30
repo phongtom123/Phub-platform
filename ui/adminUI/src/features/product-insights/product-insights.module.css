@@ -62,7 +62,7 @@
 }
 
 .num {
-  text-align: right;
+  text-align: right !important;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -277,21 +277,478 @@
   font-size: 11px;
 }
 
+.barChartStack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .chartTooltip {
   position: absolute;
-  top: 0;
+  top: 4px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 196px;
+  max-width: min(300px, calc(100% - 16px));
+  padding: 9px 11px;
+  border: 1px solid #d5e5d0;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 97%);
+  backdrop-filter: blur(4px);
+  box-shadow: 0 8px 24px rgb(15 35 12 / 14%);
+  color: #4d5b47;
+  font-size: 12px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.tooltipTitle {
+  display: block;
+  margin-bottom: 2px;
+  color: #1f2a1c;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tooltipRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 6px;
+  margin: 0 -6px;
+  border-radius: 5px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.tooltipRow b {
+  color: #1f2a1c;
+  font-weight: 700;
+}
+
+.tooltipRowActive {
+  background: #eaf7e6;
+  color: #118a00;
+  font-weight: 700;
+}
+
+.tooltipRowActive b {
+  color: #118a00;
+}
+
+.tooltipTotal {
+  margin-top: 2px;
+  padding-top: 4px;
+  border-top: 1px solid #e6ede3;
+  color: #1f2a1c;
+  font-weight: 600;
+}
+
+.chartDetailGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 8px;
+}
+
+.chartDetailGrid > div {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-width: 170px;
-  padding: 8px 10px;
-  border: 1px solid #e1e7de;
+  padding: 7px 10px;
+  border: 1px solid #e4ece0;
   border-radius: 8px;
   background: #fff;
-  box-shadow: 0 6px 20px rgb(0 0 0 / 12%);
-  color: #4d5b47;
+  min-width: 0;
+}
+
+.chartDetailGrid span {
+  font-size: 11px;
+  color: #5d6c55;
+  font-weight: 600;
+}
+
+.chartDetailGrid strong {
+  font-size: 13px;
+  color: #1f2a1c;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chartTooltipPinned {
+  pointer-events: auto;
+  border-color: #14a800;
+  box-shadow: 0 6px 20px rgb(20 168 0 / 16%);
+}
+
+.chartTooltipHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tooltipUnpin {
+  padding: 1px 6px;
+  border: 1px solid #cfe8c7;
+  border-radius: 999px;
+  background: #f2fbf0;
+  color: #118a00;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pinnedTableRow td {
+  background: #e9f7e4 !important;
+  color: #162412;
+}
+
+.pinnedTableRow td:first-child {
+  box-shadow: inset 3px 0 0 #14a800;
+}
+
+.chartSelectionPinned {
+  border-color: #14a800;
+  background: #f1faee;
+  box-shadow: 0 0 0 2px rgb(20 168 0 / 10%);
+}
+
+.pinnedBadge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #14a800;
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+/* ===== Multi-year Financial Overview Panel (above paired tables & charts) ===== */
+.overviewCard {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 28px;
+  padding: 20px 22px;
+  border-radius: 14px;
+  box-shadow: 0 2px 12px rgb(20 40 16 / 4%);
+}
+
+.overviewTop {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.overviewTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-size: 16.5px;
+  font-weight: 800;
+  color: #1c2719;
+}
+
+.overviewSub {
+  margin: 0;
+  font-size: 12.5px;
+  color: #64745d;
+  line-height: 1.45;
+}
+
+.overviewKpiGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.kpiBox {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 13px 15px;
+  border: 1px solid #e3eae0;
+  border-top-width: 3px;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #ffffff 0%, #fafcf9 100%);
+  min-width: 0;
+}
+
+.kpiGreen { border-top-color: #14a800; }
+.kpiAmber { border-top-color: #d97706; }
+.kpiBlue { border-top-color: #2563eb; }
+.kpiRed { border-top-color: #dc2626; }
+.kpiPurple { border-top-color: #7c3aed; }
+
+.kpiLabel {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
   font-size: 12px;
-  pointer-events: none;
+  font-weight: 700;
+  color: #54644e;
+}
+
+.kpiValue {
+  font-size: 18px;
+  font-weight: 800;
+  color: #192416;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kpiMeta {
+  font-size: 11.5px;
+  color: #6d7d66;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.overviewToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-top: 2px;
+}
+
+.overviewTabBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tabCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #e6efe2;
+  color: #3f5238;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.overviewTableFrame {
+  border: 1px solid #e5ece2;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.overviewSplit {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.overviewPane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.overviewChartBox {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid #e5ece2;
+  border-radius: 10px;
+  background: #fcfdfb;
+}
+
+.overviewScrollY {
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.overviewScrollY .compactTable thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f9fbf8;
+}
+
+.overviewTable {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.overviewTable th,
+.overviewTable td {
+  padding: 9px 10px;
+  font-size: 12.5px;
+  vertical-align: middle;
+  box-sizing: border-box;
+}
+
+.overviewTable th:first-child,
+.overviewTable td:first-child {
+  text-align: left;
+}
+
+.overviewTable th.num,
+.overviewTable td.num {
+  text-align: right;
+}
+
+.overviewTable thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f5f9f3;
+  font-size: 12px;
+  font-weight: 700;
+  color: #4f5f49;
+  border-bottom: 1px solid #dfe8db;
+}
+
+.overviewTable .rankProductCell {
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+}
+
+.overviewTable .rankBadge {
+  width: 24px;
+  height: 24px;
+  font-size: 11.5px;
+}
+
+.netPositive {
+  color: #118a00 !important;
+}
+
+.netNegative {
+  color: #b42318 !important;
+}
+
+.netPillPos,
+.netPillNeg,
+.netPillZero {
+  display: inline-block;
+  padding: 2px 8px;
+  margin-right: -6px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.netPillPos {
+  background: #e9f8e4;
+  color: #117a00;
+}
+
+.netPillNeg {
+  background: #fdecec;
+  color: #b42318;
+}
+
+.netPillZero {
+  background: #f2f4f0;
+  color: #5d6c55;
+}
+
+.currentYearBadge {
+  display: inline-block;
+  margin-left: 7px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #e9f7e4;
+  border: 1px solid #bfe3b4;
+  color: #118a00;
+  font-size: 10.5px;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+.yearRowBtn {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: #1c2719;
+  cursor: pointer;
+}
+
+.yearRowBtn:hover {
+  color: #14a800;
+  text-decoration: underline;
+}
+
+.quarterCellLink {
+  padding: 3px 6px;
+  margin-right: -6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: #1f2a1c;
+  font: inherit;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.quarterCellLink:hover {
+  border-color: #b7dcae;
+  background: #eef8eb;
+  color: #118a00;
+}
+
+.quarterCellZero {
+  color: #93a08d;
+  font-weight: 500;
+}
+
+.overviewFootnote {
+  margin: 0;
+  font-size: 11.5px;
+  color: #74846d;
+  line-height: 1.45;
+}
+
+@media (max-width: 1100px) {
+  .overviewKpiGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .overviewSplit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .overviewKpiGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .chartTooltip strong {
@@ -514,6 +971,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+td.truncate,
+th.truncate {
+  display: table-cell;
 }
 
 .listTable {
@@ -765,6 +1227,15 @@
   gap: 14px;
 }
 
+.scopeBar .pairTag {
+  align-self: center;
+}
+
+.scopeBar button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .scopeChip {
   display: inline-flex;
   align-items: center;
@@ -813,12 +1284,19 @@
   align-items: stretch;
 }
 
+.pairRowWide {
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+}
+
 .pairCard {
   display: flex;
   flex-direction: column;
   gap: 12px;
   min-width: 0;
   margin: 0;
+  padding: 18px 20px;
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgb(20 40 16 / 4%);
 }
 
 .pairCardHead {
@@ -903,6 +1381,239 @@
   color: #1f2a1c;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.stackTrack {
+  display: flex;
+  height: 16px;
+  border-radius: 999px;
+  background: #eef2ec;
+  overflow: hidden;
+}
+
+.stackSegment {
+  min-width: 3px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  transition: width 0.25s ease, opacity 0.2s ease;
+}
+
+.stackSegment + .stackSegment {
+  border-left: 1px solid #fff;
+}
+
+.quarterLegendBtn {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+}
+
+.quarterLegendBtn:hover:not(:disabled) {
+  border-color: #93d685;
+  background: #f2fbf0;
+}
+
+.quarterLegendBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.quarterLegendActive {
+  border-color: #14a800;
+  background: #eaf7e6;
+  color: #118a00;
+}
+
+.hbarLabelBtn {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: #253320;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.hbarLabelBtn:hover,
+.hbarLabelBtn:focus-visible {
+  color: #118a00;
+  text-decoration: underline;
+  outline: none;
+}
+
+.quarterTable,
+.compactTable {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.quarterTable th,
+.quarterTable td {
+  padding: 8px 8px;
+  font-size: 12.5px;
+  vertical-align: middle;
+  box-sizing: border-box;
+}
+
+.compactTable th,
+.compactTable td {
+  padding: 9px 10px;
+  font-size: 12.5px;
+  vertical-align: middle;
+  box-sizing: border-box;
+}
+
+.quarterTable th:first-child,
+.quarterTable td:first-child,
+.compactTable th:first-child,
+.compactTable td:first-child {
+  text-align: left;
+}
+
+.quarterTable th.num,
+.quarterTable td.num,
+.compactTable th.num,
+.compactTable td.num {
+  text-align: right;
+}
+
+.quarterTable .rankProductCell,
+.compactTable .rankProductCell {
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+}
+
+.quarterTable .rankBadge,
+.compactTable .rankBadge {
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+}
+
+.quarterTable .legendDot {
+  width: 7px;
+  height: 7px;
+  margin-right: 4px;
+}
+
+.chartSelectionCard {
+  padding: 12px 14px;
+  border: 1px solid #d5e7cf;
+  border-radius: 10px;
+  background: #f7fbf5;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.chartSelectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #1f2a1c;
+}
+
+.chartSelectionActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.chartSelectionGrid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.chartSelectionGrid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 8px;
+  border: 1px solid #e4ece0;
+  border-radius: 8px;
+  background: #fff;
+  min-width: 0;
+}
+
+.chartSelectionGrid span {
+  font-size: 11px;
+  color: #5d6c55;
+  font-weight: 600;
+}
+
+.chartSelectionGrid strong {
+  font-size: 13px;
+  color: #1f2a1c;
+  font-variant-numeric: tabular-nums;
+}
+
+.chartSelectionGrid small {
+  font-size: 11px;
+  color: #6a7963;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chartSelectionActiveCell {
+  border-color: #14a800 !important;
+  background: #eef8eb !important;
+}
+
+@media (max-width: 720px) {
+  .chartSelectionGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.thButton {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  margin-right: -6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.thButton:hover:not(:disabled) {
+  border-color: #b7dcae;
+  background: #f3faf1;
+}
+
+.thButton:disabled {
+  color: #a3ad9e;
+  cursor: not-allowed;
+}
+
+.thButtonActive {
+  border-color: #14a800;
+  background: #eaf7e6;
+  color: #118a00;
+}
+
+@media (max-width: 1200px) {
+  .pairRowWide {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 1100px) {
