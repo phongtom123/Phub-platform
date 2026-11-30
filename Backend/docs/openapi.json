@@ -3374,6 +3374,68 @@
         "title": "CustomerProfileUpdate",
         "type": "object"
       },
+      "CustomerSalesItem": {
+        "properties": {
+          "collected_amount": {
+            "title": "Collected Amount",
+            "type": "string"
+          },
+          "customer_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Id"
+          },
+          "invoice_count": {
+            "title": "Invoice Count",
+            "type": "integer"
+          },
+          "items_sold": {
+            "title": "Items Sold",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "pre_tax_amount": {
+            "title": "Pre Tax Amount",
+            "type": "string"
+          },
+          "total_amount": {
+            "title": "Total Amount",
+            "type": "string"
+          }
+        },
+        "required": [
+          "customer_id",
+          "name",
+          "phone",
+          "invoice_count",
+          "items_sold",
+          "pre_tax_amount",
+          "total_amount",
+          "collected_amount"
+        ],
+        "title": "CustomerSalesItem",
+        "type": "object"
+      },
       "CustomerSegment": {
         "properties": {
           "count": {
@@ -4203,6 +4265,56 @@
         "title": "DemographicsData",
         "type": "object"
       },
+      "EmployeeSalesItem": {
+        "properties": {
+          "collected_amount": {
+            "title": "Collected Amount",
+            "type": "string"
+          },
+          "employee_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employee Id"
+          },
+          "invoice_count": {
+            "title": "Invoice Count",
+            "type": "integer"
+          },
+          "items_sold": {
+            "title": "Items Sold",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pre_tax_amount": {
+            "title": "Pre Tax Amount",
+            "type": "string"
+          },
+          "total_amount": {
+            "title": "Total Amount",
+            "type": "string"
+          }
+        },
+        "required": [
+          "employee_id",
+          "name",
+          "invoice_count",
+          "items_sold",
+          "pre_tax_amount",
+          "total_amount",
+          "collected_amount"
+        ],
+        "title": "EmployeeSalesItem",
+        "type": "object"
+      },
       "EngagementPage": {
         "properties": {
           "data": {
@@ -4312,6 +4424,116 @@
           "count"
         ],
         "title": "FacetOption",
+        "type": "object"
+      },
+      "FinancialOverviewReport": {
+        "properties": {
+          "by_customer": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerSalesItem"
+            },
+            "title": "By Customer",
+            "type": "array"
+          },
+          "by_employee": {
+            "items": {
+              "$ref": "#/components/schemas/EmployeeSalesItem"
+            },
+            "title": "By Employee",
+            "type": "array"
+          },
+          "current_year": {
+            "title": "Current Year",
+            "type": "integer"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/FinancialTotals"
+          },
+          "yearly": {
+            "items": {
+              "$ref": "#/components/schemas/YearlyCashflowItem"
+            },
+            "title": "Yearly",
+            "type": "array"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "current_year",
+          "totals",
+          "yearly",
+          "by_employee",
+          "by_customer"
+        ],
+        "title": "FinancialOverviewReport",
+        "type": "object"
+      },
+      "FinancialTotals": {
+        "properties": {
+          "invoice_count": {
+            "title": "Invoice Count",
+            "type": "integer"
+          },
+          "invoiced_sales": {
+            "title": "Invoiced Sales",
+            "type": "string"
+          },
+          "net_amount": {
+            "title": "Net Amount",
+            "type": "string"
+          },
+          "product_sales": {
+            "title": "Product Sales",
+            "type": "string"
+          },
+          "receipt_count": {
+            "title": "Receipt Count",
+            "type": "integer"
+          },
+          "total_expense": {
+            "title": "Total Expense",
+            "type": "string"
+          },
+          "total_income": {
+            "title": "Total Income",
+            "type": "string"
+          }
+        },
+        "required": [
+          "total_income",
+          "invoiced_sales",
+          "product_sales",
+          "total_expense",
+          "net_amount",
+          "invoice_count",
+          "receipt_count"
+        ],
+        "title": "FinancialTotals",
         "type": "object"
       },
       "GalleryImage": {
@@ -15061,6 +15283,68 @@
         "title": "WarehouseReceiptRead",
         "type": "object"
       },
+      "YearlyCashflowItem": {
+        "properties": {
+          "invoice_count": {
+            "title": "Invoice Count",
+            "type": "integer"
+          },
+          "invoiced_sales": {
+            "description": "Tổng tiền bán hàng sau thuế trên hóa đơn đơn chưa hủy",
+            "title": "Invoiced Sales",
+            "type": "string"
+          },
+          "net_amount": {
+            "description": "Thu − Chi = total_income − total_expense",
+            "title": "Net Amount",
+            "type": "string"
+          },
+          "product_sales": {
+            "description": "Tổng tiền bán sản phẩm trước thuế, sau giảm giá",
+            "title": "Product Sales",
+            "type": "string"
+          },
+          "quarters": {
+            "description": "4 phần tử [Quý 1..Quý 4]: tổng tiền bán sản phẩm (trước thuế) từng quý",
+            "items": {
+              "type": "string"
+            },
+            "title": "Quarters",
+            "type": "array"
+          },
+          "receipt_count": {
+            "title": "Receipt Count",
+            "type": "integer"
+          },
+          "total_expense": {
+            "description": "Tổng chi nhập hàng từ các phiếu nhập trạng thái DA_NHAP",
+            "title": "Total Expense",
+            "type": "string"
+          },
+          "total_income": {
+            "description": "Tổng thực thu (THU thành công trừ HOAN_TIEN thành công) của hóa đơn đơn chưa hủy",
+            "title": "Total Income",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "total_income",
+          "invoiced_sales",
+          "product_sales",
+          "total_expense",
+          "net_amount",
+          "invoice_count",
+          "receipt_count",
+          "quarters"
+        ],
+        "title": "YearlyCashflowItem",
+        "type": "object"
+      },
       "phub_api__schemas__commerce__CustomerProfile": {
         "additionalProperties": false,
         "properties": {
@@ -20786,6 +21070,139 @@
           }
         ],
         "summary": "Thống kê tệp khách hàng: nhân khẩu học, mức chi tiêu trung bình, sản phẩm mua nhiều và định hướng phát triển (ADMIN)",
+        "tags": [
+          "Admin · CRM Analytics"
+        ],
+        "x-roles": [
+          "NHAN_VIEN"
+        ]
+      }
+    },
+    "/api/crm/analytics/financial-overview": {
+      "get": {
+        "operationId": "financial_overview_api_crm_analytics_financial_overview_get",
+        "parameters": [
+          {
+            "description": "Ngày bắt đầu lọc bảng nhân viên và khách hàng (tùy chọn)",
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Ngày bắt đầu lọc bảng nhân viên và khách hàng (tùy chọn)",
+              "title": "Start"
+            }
+          },
+          {
+            "description": "Ngày kết thúc lọc bảng nhân viên và khách hàng (tùy chọn)",
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Ngày kết thúc lọc bảng nhân viên và khách hàng (tùy chọn)",
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancialOverviewReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Chưa đăng nhập, phiên hết hạn hoặc tài khoản không hoạt động."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Chưa đăng nhập, phiên hết hạn hoặc tài khoản không hoạt động."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Role không có quyền xem dữ liệu này."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Role không có quyền xem dữ liệu này."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": [
+                    {
+                      "loc": [
+                        "body",
+                        "ten_sp"
+                      ],
+                      "msg": "Field required",
+                      "type": "missing"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Tham số hoặc kiểu dữ liệu không hợp lệ."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Backend chưa cấu hình hoặc dịch vụ database không khả dụng."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Backend chưa cấu hình hoặc dịch vụ database không khả dụng."
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Tổng hợp thu - chi nhiều năm, doanh số sản phẩm theo quý các năm, và bán hàng theo nhân viên/khách hàng (ADMIN)",
         "tags": [
           "Admin · CRM Analytics"
         ],

@@ -61,9 +61,9 @@ class SalesAnalyticsRepository:
         """Invoices with their order, order lines and payments embedded: one round trip."""
         def query():
             q = self.db.table("HOA_DON").select(
-                "ma_hoadon,ma_donhang,thoi_gian_lap,nguon_lap,tong_tien_giam::text,tong_tien_truoc_thue::text,"
+                "ma_hoadon,ma_donhang,thoi_gian_lap,nguon_lap,nguoi_lap,tong_tien_giam::text,tong_tien_truoc_thue::text,"
                 "tong_tien_thue::text,tong_tien_sau_thue::text,"
-                "order:DON_HANG!inner(trang_thai,kenh_ban,"
+                "order:DON_HANG!inner(trang_thai,kenh_ban,ma_kh,ma_nhan_vien,"
                 "lines:CT_DON_HANG(sku,ten_sp_luc_ban,so_luong,don_gia::text,giam_gia::text,giam_gia_voucher::text),"
                 "payments:THANH_TOAN(so_tien::text,loai_giao_dich,phuong_thuc,trang_thai))"
             )
@@ -73,3 +73,16 @@ class SalesAnalyticsRepository:
                 q = q.lte("thoi_gian_lap", f"{end}T23:59:59.999999+07:00")
             return q.order("ma_hoadon")
         return list(rows(query))
+
+    def confirmed_receipts(self):
+        """Confirmed warehouse receipts (DA_NHAP) with their line costs for multi-year expense totals."""
+        return list(rows(lambda: self.db.table("PHIEU_NHAP")
+                         .select("ma_phieu_nhap,ngay_tao,ngay_nhap,trang_thai,lines:CT_PHIEU_NHAP(so_luong_nhap,gia_nhap::text)")
+                         .eq("trang_thai", "DA_NHAP")
+                         .order("ma_phieu_nhap")))
+
+    def employees(self):
+        return list(rows(lambda: self.db.table("NHAN_VIEN").select("ma_nhan_vien,ho_ten").order("ma_nhan_vien")))
+
+    def customers(self):
+        return list(rows(lambda: self.db.table("KHACH_HANG").select("ma_kh,ten_kh,sdt").order("ma_kh")))
