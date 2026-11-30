@@ -11,3 +11,4 @@
 .targets button { cursor: pointer; padding: 4px 8px; border: 1px solid #bdcbb5; border-radius: 4px; background: white; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
 @media(max-width:640px) { .grid { grid-template-columns: 1fr; } .form fieldset { padding: 14px; } }
+@container order-pane (max-width: 560px) { .grid { grid-template-columns: minmax(0, 1fr); } .form fieldset { padding: 14px; } }

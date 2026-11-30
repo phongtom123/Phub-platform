@@ -47,10 +47,12 @@ const meta = [
       assert.equal(await page.getByRole('combobox', { name: 'Chọn chương trình', exact: true }).inputValue(), '7');
       await page.getByLabel('Mã giảm giá *', { exact: true }).fill('PRIVATE10');
       await page.getByLabel('Phạm vi áp dụng', { exact: true }).selectOption('SAN_PHAM');
-      await page.getByRole('combobox', { name: 'Thêm sản phẩm', exact: true }).selectOption('S1');
+      await page.getByRole('button', { name: 'Tìm và chọn sản phẩm', exact: true }).click();
+      await page.getByRole('dialog', { name: 'Tìm và chọn sản phẩm', exact: true }).getByRole('button', { name: 'Chọn Linh kiện A (S1)', exact: true }).click();
       await page.getByLabel('Tiền hàng phù hợp tối thiểu (đ)', { exact: true }).fill('3000000.00');
       await page.getByLabel('Áp dụng cho', { exact: true }).selectOption('CA_NHAN');
-      await page.getByRole('combobox', { name: 'Thêm khách hàng', exact: true }).selectOption('KH1');
+      await page.getByRole('button', { name: 'Tìm và chọn khách hàng', exact: true }).click();
+      await page.getByRole('dialog', { name: 'Tìm và chọn khách hàng', exact: true }).getByRole('button', { name: 'Chọn Nguyễn Văn A (KH1)', exact: true }).click();
       await page.getByRole('button', { name: 'Lưu quy tắc', exact: true }).click();
       await page.getByRole('alert').filter({ hasText: 'Không tìm thấy khách được chỉ định.' }).waitFor();
       assert.equal(await page.getByLabel('Mã giảm giá *', { exact: true }).inputValue(), 'PRIVATE10', 'Failed save retains draft');

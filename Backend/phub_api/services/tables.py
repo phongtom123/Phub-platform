@@ -154,6 +154,11 @@ def table_filters(name: str, raw: str | None):
         columns = {column['name']: column for column in public_columns(name)}
         result = []
         for key, value in values.items():
+            if name == "vouchers" and key == "pham_vi_khuyen_mai":
+                if not isinstance(value, str) or value not in {"HOA_DON", "SAN_PHAM", "KHACH_HANG"}:
+                    raise ValueError
+                result.append((key, "promotion_scope", value))
+                continue
             if name == "customers" and key == "luu_tru_luc":
                 if value not in {"ACTIVE", "ARCHIVED", "ALL"}:
                     raise ValueError

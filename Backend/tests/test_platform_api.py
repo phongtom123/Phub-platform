@@ -48,6 +48,58 @@ def test_health_is_offline():
         assert client.get("/api/health").json() == {"status": "ok"}
 
 
+@pytest.mark.parametrize("scope", ["HOA_DON", "SAN_PHAM", "KHACH_HANG"])
+def test_voucher_scope_tabs_filter_before_pagination_and_keep_program(platform_client, scope):
+    client, state, requests = platform_client
+    state["rows"] = [{"ma_voucher": 11, "ma_ctkm": 7, "ma_code": "SAVE10"}]
+    state["total"] = 23
+    filters = {"ma_ctkm": 7, "pham_vi_khuyen_mai": scope}
+    response = client.get("/api/data/vouchers", params={"page": 2, "page_size": 10, "filters": json.dumps(filters)})
+    assert response.status_code == 200
+    assert response.json()["filters"] == filters
+    assert response.json()["total"] == 23
+    query = requests[-1].url.params
+    assert query["ma_ctkm"] == "eq.7"
+    assert query["offset"] == "10" and query["limit"] == "10"
+    assert requests[-1].headers["prefer"] == "count=exact"
+    if scope == "HOA_DON":
+        assert query["pham_vi_san_pham"] == "eq.THEO_LOAI"
+        assert query["ma_loai_sp_ap_dung"] == "is.null"
+    elif scope == "SAN_PHAM":
+        assert query["or"] == "(pham_vi_san_pham.eq.SAN_PHAM,ma_loai_sp_ap_dung.not.is.null)"
+    else:
+        assert query["doi_tuong_ap_dung"] == "in.(HANG_KHACH,CA_NHAN)"
+
+
+def test_voucher_product_scope_and_search_are_combined_not_overwritten(platform_client):
+    client, _, requests = platform_client
+    response = client.get("/api/data/vouchers", params={"q": "SAVE", "filters": json.dumps({"ma_ctkm": 7, "pham_vi_khuyen_mai": "SAN_PHAM"})})
+    assert response.status_code == 200
+    query = requests[-1].url.params
+    assert len(query.get_list("or")) == 1
+    assert query["or"].startswith("(and(or(")
+    assert '.imatch."SAVE"' in query["or"]
+    assert "or(pham_vi_san_pham.eq.SAN_PHAM,ma_loai_sp_ap_dung.not.is.null)" in query["or"]
+    assert query["ma_ctkm"] == "eq.7"
+
+
+@pytest.mark.parametrize("value", ["OTHER", "HOA_DON,ma_ctkm.eq.8", None, 1, True, [], {}])
+def test_voucher_scope_rejects_unknown_and_raw_filter_values(platform_client, value):
+    client, _, requests = platform_client
+    response = client.get("/api/data/vouchers", params={"filters": json.dumps({"pham_vi_khuyen_mai": value})})
+    assert response.status_code == 422
+    assert not requests
+
+
+def test_promotion_scope_filter_is_voucher_only_and_preserves_access_rules(platform_client):
+    client, state, requests = platform_client
+    filters = {"pham_vi_khuyen_mai": "HOA_DON"}
+    assert client.get("/api/data/products", params={"filters": json.dumps(filters)}).status_code == 422
+    state["actor"] = CUSTOMER
+    assert client.get("/api/data/vouchers", params={"filters": json.dumps(filters)}).status_code == 403
+    assert not requests
+
+
 @pytest.mark.parametrize("linked,expected", [
     ({"ma_tk": "TK3", "trang_thai": 2}, {"ma_tk": "TK3", "trang_thai": 2}),
     ([{"ma_tk": "TK3", "trang_thai": 0}], {"ma_tk": "TK3", "trang_thai": 0}),
