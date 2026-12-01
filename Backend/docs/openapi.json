@@ -438,6 +438,7 @@
             "type": "array"
           },
           "voucher_uses": {
+            "description": "Lượt voucher của đơn, gồm ma_code (chuỗi hoặc null nếu mã không còn tra cứu được).",
             "items": {
               "additionalProperties": true,
               "type": "object"
@@ -11780,6 +11781,13 @@
           "trang_thai": "DA_AP_DUNG"
         },
         "properties": {
+          "ma_code": {
+            "description": "Mã giảm giá tra cứu theo ma_voucher; chỉ trả cho nhân viên. Null nếu không còn tìm được mã.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "ma_donhang": {
             "description": "ma_donhang",
             "type": "string"

@@ -132,8 +132,11 @@ def row_schema(name: str) -> dict:
             prop = {"anyOf": [prop, {"type": "null"}]}
         prop["description"] = description
         properties[field] = prop
+    required = list(EMPLOYEE_LOOKUP_FIELDS) if name == "employees" else list(properties)
+    if name == "voucher-uses":
+        properties["ma_code"] = {"type": ["string", "null"], "description": "Mã giảm giá tra cứu theo ma_voucher; chỉ trả cho nhân viên. Null nếu không còn tìm được mã."}
     return {"type": "object", "title": f"{RESOURCES[name].table}Read", "properties": properties,
-            "required": list(EMPLOYEE_LOOKUP_FIELDS) if name == "employees" else list(properties), "additionalProperties": False, "example": row_example(name)}
+            "required": required, "additionalProperties": False, "example": row_example(name)}
 
 
 def request_schema(name: str, patch: bool) -> dict:

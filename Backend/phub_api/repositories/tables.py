@@ -26,6 +26,8 @@ def selected_columns(name: str, user: User, include_buyer_email: bool = True, or
              if include_buyer_email or name not in {"orders", "invoices"} or c["name"] != "email_nguoi_mua"]
     if name == "customers" and user.role == "NHAN_VIEN":
         parts.append("linked_account:TAI_KHOAN(ma_tk,trang_thai)")
+    if name == "voucher-uses" and user.role == "NHAN_VIEN":
+        parts.append("voucher_ref:VOUCHER(ma_code)")
     if order_summary:
         parts.extend(ORDER_SUMMARY_EMBEDS)
     if user.role == "KHACH_HANG" and name in CUSTOMER_CHILDREN:

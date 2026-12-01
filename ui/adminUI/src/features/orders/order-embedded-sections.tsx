@@ -56,14 +56,15 @@ function OrderLines({ lines }: { lines: DataRow[] }) {
 }
 
 /** Vouchers recorded for the order; their amount is already inside the lines' discount. */
-function VoucherNote({ uses }: { uses: DataRow[] }) {
+export function OrderVoucherNote({ uses }: { uses: DataRow[] }) {
   if (!uses.length) return null;
   return <ul className={styles.voucherList} aria-label="Voucher đã dùng">{uses.map((use, index) => {
     const cancelled = use.trang_thai === "DA_HUY";
+    const code = typeof use.ma_code === "string" ? use.ma_code.trim() : "";
     return <li key={String(use.ma_su_dung ?? index)} className={cancelled ? styles.voucherCancelled : undefined}>
       <TicketPercent size={15} aria-hidden="true" />
-      <span>Voucher số {text(use.ma_voucher)}{cancelled ? " (đã hủy, không còn giảm)" : ""}</span>
-      <strong>−{money(use.so_tien_giam)}</strong>
+      <span>{code ? <>Mã giảm giá: <b>{code}</b></> : <>Voucher số {text(use.ma_voucher)}</>}{cancelled ? " (đã hủy, không còn giảm)" : ""}</span>
+      <strong>{cancelled ? "" : "−"}{money(use.so_tien_giam)}</strong>
     </li>;
   })}</ul>;
 }
@@ -76,7 +77,7 @@ function InvoiceBlock({ orderId, invoice, lines, vouchers }: {
     <div className={styles.sectionHeading}><div><h2 id="order-invoice-title"><ReceiptText size={18} aria-hidden="true" />Hóa đơn</h2>
       <p>Chưa lập hóa đơn. Số tiền dưới đây là tạm tính từ các dòng sản phẩm; dùng “Lập hóa đơn” ở đầu trang khi đơn đủ điều kiện.</p></div></div>
     <OrderLines lines={lines} />
-    <VoucherNote uses={vouchers} />
+    <OrderVoucherNote uses={vouchers} />
   </section>;
 
   const invoiceId = text(invoice.ma_hoadon);
@@ -92,19 +93,19 @@ function InvoiceBlock({ orderId, invoice, lines, vouchers }: {
 
   return <section className={`${styles.card} ${styles.invoiceCard} order-invoice-block`} aria-labelledby="order-invoice-title">
     <div className={styles.sectionHeading}>
-      <div><h2 id="order-invoice-title"><ReceiptText size={18} aria-hidden="true" />Hóa đơn {invoiceId}</h2>
-        <p>Lập lúc {orderDate(invoice.thoi_gian_lap)} · {creator} · {source}</p></div>
+      <div><h2 id="order-invoice-title"><ReceiptText size={18} aria-hidden="true" />Hóa đơn <span className={styles.invoiceCode}>{invoiceId}</span></h2>
+        <p>Lập lúc {orderDate(invoice.thoi_gian_lap)} · {creator}{creator !== source ? ` · ${source}` : ""}</p></div>
       <div className={`${styles.sectionActions} order-invoice-actions`}>
         <button type="button" onClick={print}><Printer size={16} aria-hidden="true" />In / lưu PDF</button>
         <Link href={invoiceHref}>Mở chi tiết</Link>
       </div>
     </div>
-    <dl className={styles.invoiceMeta}>
+    <OrderLines lines={lines} />
+    <OrderVoucherNote uses={vouchers} />
+    <dl className={styles.invoiceMeta} aria-label="Thông tin người mua hóa đơn">
       <div><dt>Người mua</dt><dd>{text(invoice.ten_nguoi_mua)}</dd></div>
       <div><dt>Địa chỉ</dt><dd>{text(invoice.dia_chi_nguoi_mua)}</dd></div>
     </dl>
-    <OrderLines lines={lines} />
-    <VoucherNote uses={vouchers} />
   </section>;
 }
 

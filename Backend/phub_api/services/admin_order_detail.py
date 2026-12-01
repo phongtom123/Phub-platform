@@ -6,6 +6,7 @@ from fastapi import HTTPException
 
 from phub_api.models.resources import RESOURCES, public_columns
 from phub_api.repositories.tables import clean
+from phub_api.services.tables import voucher_code
 
 
 # Shared and bounded so concurrent order views cannot exhaust the 20-connection
@@ -69,7 +70,10 @@ def financial_summary(invoice, payments, order_status=None):
 
 def public_row(name, row):
     allowed = {column["name"] for column in public_columns(name)}
-    return {key: value for key, value in clean([row])[0].items() if key in allowed}
+    result = {key: value for key, value in clean([row])[0].items() if key in allowed}
+    if name == "voucher-uses":
+        result["ma_code"] = voucher_code(row)
+    return result
 
 
 def order_history(rows):

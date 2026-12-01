@@ -75,6 +75,7 @@ const orderDetail = orderId => ({
       });
       if (url.pathname.endsWith("/data/resources")) return reply(resources);
       if (url.pathname.endsWith("/admin/operations/read/settings")) return reply({ store_name: "PHUB", store_address: "", store_phone: "" });
+      if(url.pathname.endsWith('/data/voucher-uses')) return reply({data:[],total:0,page:1,page_size:100,order_id:url.searchParams.get('order_id')});
       const detail=url.pathname.match(/\/admin\/orders\/(DH-[12])\/detail$/);
       if(detail) {
         if(detail[1]==='DH-2'&&failSecond) return route.fulfill({status:503,json:{detail:'Lỗi tải hóa đơn thử nghiệm'}});

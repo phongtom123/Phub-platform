@@ -2,6 +2,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { InvoiceItems } from "../operations/invoice-items";
 import { InvoicePrint } from "../operations/invoice-print";
+import { InvoiceVouchers } from "./invoice-vouchers";
 import { ArrowUpRight, CalendarDays, CreditCard, FileText, ReceiptText, ShoppingBag, UserRound, Wallet } from "lucide-react";
 import { dataHref } from "../../lib/data-navigation";
 import type { DataColumn, DataRow } from "../../lib/inline-table-data";
@@ -39,13 +40,14 @@ function invoiceDate(value: DataRow[string]) {
 export function InvoiceDetail({ row, columns, label, orderLines, embedded = false, hideHeader = false }: Props) {
   const { portal } = useAdminAuth();
   const [itemsReady, setItemsReady] = useState(false);
+  const [vouchersReady, setVouchersReady] = useState(false);
   const orderId = typeof row.ma_donhang === "string" && row.ma_donhang ? row.ma_donhang : null;
   const orderHref = orderId ? dataHref("orders", { key: JSON.stringify([orderId]) }) : null;
   const hasPaymentDeadline = columns.some(column => column.name === "han_thanh_toan");
   const extraColumns = columns.filter(column => !handledFields.has(column.name));
 
   return <div className={`invoice-detail ${styles.detail}${embedded ? ` ${styles.embedded}` : ""}`}>
-    <InvoicePrint orderId={orderId} ready={itemsReady} />
+    <InvoicePrint orderId={orderId} ready={itemsReady && (portal !== "staff" || vouchersReady)} />
     <header className={`${styles.header}${hideHeader ? ` ${styles.movedHeader}` : ""}`}>
       <div className={styles.titleGroup}>
         <span className={styles.invoiceIcon}><ReceiptText size={26} aria-hidden="true" /></span>
@@ -104,6 +106,7 @@ export function InvoiceDetail({ row, columns, label, orderLines, embedded = fals
     </div>
 
     {orderId && <InvoiceItems orderId={orderId} onReady={setItemsReady} prefetchedRows={orderLines} />}
+    {orderId && portal === "staff" && <InvoiceVouchers orderId={orderId} onReady={setVouchersReady} />}
     {extraColumns.length > 0 && <section className={styles.card} aria-labelledby="invoice-extra-title">
       <h2 id="invoice-extra-title"><FileText size={20} aria-hidden="true" />Thông tin bổ sung</h2>
       <dl className={styles.fields}>{extraColumns.map(column => <div key={column.name} className={`live-field ${styles.field}`}>
