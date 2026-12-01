@@ -12,6 +12,17 @@ Giao diện khách hàng dùng cổng 3001 để chạy cùng admin ở cổng 3
 
 Các route chính: `/`, `/main/product`, `/main/product?view=list`, `/main/product/{id-thực}`, `/auth/login`, `/auth/register`, `/main/profile`, `/about-us`, `/faq`.
 
+### Tìm kiếm nâng cao sản phẩm
+
+Ô tìm kiếm trên giao diện khách hàng hỗ trợ `AND`, `OR`, `NOT`, ngoặc và điều kiện giá `giá>=số` / `giá<=số` (cũng nhận `gia` hoặc `price`). Từ khóa tìm trong tên sản phẩm hoặc SKU, không phân biệt hoa/thường; nhiều từ cách nhau bằng dấu cách mặc định kết hợp bằng AND, ví dụ `PC 4070`. Dùng dấu ngoặc kép để tìm một cụm chính xác như `"RTX 4070"`. Độ ưu tiên là `NOT`, rồi `AND`, rồi `OR`; dùng ngoặc để nhóm điều kiện.
+
+```text
+RTX AND giá>=1000000 AND giá<=5000000
+(Intel OR AMD) AND NOT laptop
+```
+
+Giá nhập dạng số không có dấu phân cách hàng nghìn; tìm kiếm thường không có toán tử vẫn giữ nguyên hành vi cũ.
+
 ## Getting Started
 
 First, run the development server:

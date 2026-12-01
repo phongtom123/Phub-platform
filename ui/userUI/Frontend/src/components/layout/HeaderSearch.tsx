@@ -6,7 +6,7 @@ import { SearchInput } from "@/components/common/SearchInput";
 import { PriceStockFilters } from "@/components/catalog/PriceStockFilters";
 import { emptyFilters, filterCount, type CatalogSort } from "@/components/catalog/catalogData";
 import { useCatalogMetadata } from "@/lib/catalog/useCatalog";
-import { queryFor } from "@/lib/catalog/client";
+import { isAdvancedCatalogQuery, queryFor } from "@/lib/catalog/client";
 import { filtersFromParams, priceFilterError } from "@/lib/catalog/filters";
 import fields from "@/components/catalog/SearchFilters.module.css";
 import styles from "./HeaderSearch.module.css";
@@ -46,7 +46,7 @@ function HeaderSearchForm({ params, onNavigate }: { params: ReadonlyURLSearchPar
   return <div ref={root} className={styles.root}>
     <div className={styles.row}>
       <SearchInput initialQuery={query} onQueryChange={setQuery} allowEmpty={count > 0} className={styles.searchForm} submitText="Tìm kiếm"
-        maxLength={100} placeholder="Bạn tìm gì…" suggestionFilters={filters} suggestionsEnabled={!expanded && !error}
+        maxLength={100} placeholder="Bạn tìm gì…" suggestionFilters={filters} suggestionsEnabled={!expanded && !error && !isAdvancedCatalogQuery(query)}
         onSearch={search} onSelectProduct={product => onNavigate(`/main/product/${encodeURIComponent(product.id)}`)} />
       <button ref={filterTrigger} type="button" className={styles.toggle} aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(value => !value)}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 7h16M4 17h16" /><circle cx="9" cy="7" r="3" fill="white" /><circle cx="15" cy="17" r="3" fill="white" /></svg>

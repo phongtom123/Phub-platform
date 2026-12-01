@@ -78,6 +78,52 @@ def test_search_is_a_quoted_literal_on_name_or_sku(catalog_client, search):
     assert requests[-1].url.params["trang_thai"] == "eq.1"
 
 
+def test_advanced_search_supports_boolean_terms_and_inclusive_price_ranges(catalog_client):
+    client, _, requests, _ = catalog_client
+    response = client.get("/api/catalog/products", params={
+        "advanced": "true", "q": "MSI AND giá>=15990000 AND giá<=15990000",
+    })
+    assert response.status_code == 200
+    assert [product["id"] for product in response.json()["items"]] == ["SP001"]
+    assert "or" not in requests[-1].url.params
+
+    response = client.get("/api/catalog/products", params={
+        "advanced": "true", "q": "MSI AND giá>=15990000.01",
+    })
+    assert response.status_code == 200
+    assert response.json()["items"] == []
+
+
+def test_space_separated_search_terms_match_independently(catalog_client, product_row):
+    client, state, _, _ = catalog_client
+    state["rows"] = [
+        {**product_row, "ma_sp": "SP4070", "sku": "PC-GAMING", "ten_sp": "Gaming desktop RTX 4070"},
+        {**product_row, "ma_sp": "SP4080", "sku": "DESKTOP", "ten_sp": "Gaming desktop RTX 4080"},
+    ]
+    state["total"] = 2
+    response = client.get("/api/catalog/products", params={"advanced": "true", "q": "PC 4070"})
+    assert response.status_code == 200
+    assert [product["id"] for product in response.json()["items"]] == ["SP4070"]
+
+
+def test_invalid_advanced_search_is_rejected_before_database(catalog_client):
+    client, _, requests, _ = catalog_client
+    response = client.get("/api/catalog/products", params={"advanced": "true", "q": "MSI AND"})
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+    assert requests == []
+
+
+def test_advanced_search_also_scopes_catalog_facets(catalog_client):
+    client, _, requests, _ = catalog_client
+    response = client.get("/api/catalog/facets", params={
+        "advanced": "true", "q": "MSI AND giá>=15990000",
+    })
+    assert response.status_code == 200
+    assert response.json()["total"] == 1
+    assert "or" not in requests[-1].url.params
+
+
 def test_combined_filters_and_price_sort_before_pagination(catalog_client):
     client, state, requests, _ = catalog_client
     state["total"] = 21
@@ -391,7 +437,7 @@ def test_swagger_documents_all_endpoints_parameters_and_error_models(catalog_cli
     assert set(paths) == {"/api/catalog/products", "/api/catalog/products/{product_id}", "/api/catalog/categories", "/api/catalog/brands", "/api/catalog/colors", "/api/catalog/banners", "/api/catalog/availability", "/api/catalog/products/{product_id}/availability", "/api/catalog/facets", "/api/catalog/purchase-states"}
     operation = paths["/api/catalog/products"]["get"]
     assert operation["tags"] == ["Public Catalog"]
-    assert {param["name"] for param in operation["parameters"]} == {"q", "category_id", "subcategory_id", "brand", "page", "page_size", "sort", "min_price", "max_price", "color", "stock_status", "spec", "include_inactive"}
+    assert {param["name"] for param in operation["parameters"]} == {"q", "advanced", "category_id", "subcategory_id", "brand", "page", "page_size", "sort", "min_price", "max_price", "color", "stock_status", "spec", "include_inactive"}
     for path in paths.values():
         for status in ("422", "500", "503"):
             assert path["get"]["responses"][status]["content"]["application/json"]["schema"]["$ref"].endswith("/ErrorResponse")

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AuthProvider } from "@internal/components/admin/auth-provider";
 import "./globals.css";
+import "./excel-print.css";
 import "../../shared/data-manager.css";
 import "@internal/features/accounts/accounts.css";
 export const metadata: Metadata = {
