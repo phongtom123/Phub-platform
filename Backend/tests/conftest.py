@@ -47,7 +47,7 @@ def product_row():
 
 @pytest.fixture
 def catalog_client(product_row):
-    state = {"rows": [deepcopy(product_row)], "categories": [], "subcategories": [], "total": 1, "error": None, "handler": None}
+    state = {"rows": [deepcopy(product_row)], "categories": [], "subcategories": [], "promotions": [], "voucher_uses": [], "total": 1, "error": None, "handler": None}
     requests = []
 
     def handle(request):
@@ -60,6 +60,10 @@ def catalog_client(product_row):
             rows = state["categories"]
         elif request.url.path.endswith("/LOAI_SP_CON"):
             rows = state["subcategories"]
+        elif request.url.path.endswith("/VOUCHER"):
+            rows = state["promotions"]
+        elif request.url.path.endswith("/SU_DUNG_VOUCHER"):
+            rows = state["voucher_uses"]
         else:
             rows = state["rows"]
         headers = {"content-range": f"0-{max(0, len(rows) - 1)}/{state['total']}"}

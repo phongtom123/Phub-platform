@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useShopping } from '@/components/shopping/ShoppingProvider';
-import { listVouchers } from '@/lib/shopping/client';
 import { cents, money, moneyFromCents } from '@/lib/shopping/money';
 import { eligibleVoucherSubtotal, estimatedVoucherDiscount, voucherProductScopeLabel } from '@/lib/shopping/voucher';
-import type { CheckoutLine, CustomerVouchers } from '@/lib/shopping/types';
+import type { CheckoutLine } from '@/lib/shopping/types';
 import styles from './checkout.module.css';
 
 const reasons = {
@@ -19,22 +18,9 @@ const date = (value: string) => new Intl.DateTimeFormat('vi-VN', {
 export function VoucherPicker({ subtotal, items: quoteItems, confirmedCode, disabled, onSelect }: {
   subtotal: string; items?: CheckoutLine[]; confirmedCode: string | null; disabled: boolean; onSelect: (code: string) => void;
 }) {
-  const { customer, authStatus } = useShopping();
+  const { customer, authStatus, customerVouchers, vouchersLoading, vouchersError, reloadVouchers } = useShopping();
   const identity = authStatus === 'authenticated' ? customer?.customer_id : undefined;
-  const [revision, setRevision] = useState(0);
-  const [result, setResult] = useState<{ identity: string; revision: number; data?: CustomerVouchers; error?: string }>();
-  useEffect(() => {
-    if (!identity) return;
-    const controller = new AbortController();
-    listVouchers(controller.signal).then(data => {
-      if (!controller.signal.aborted) setResult({ identity, revision, data });
-    }).catch(error => {
-      if (!controller.signal.aborted) setResult({ identity, revision, error: error instanceof Error ? error.message : 'Không tải được mã giảm giá.' });
-    });
-    return () => controller.abort();
-  }, [identity, revision]);
-  const current = result && result.identity === identity && result.revision === revision ? result : undefined;
-  const vouchers = current?.data?.items;
+  const vouchers = customerVouchers?.items;
   const items = useMemo(() => {
     if (!vouchers) return undefined;
     return vouchers.map(item => {
@@ -47,12 +33,12 @@ export function VoucherPicker({ subtotal, items: quoteItems, confirmedCode, disa
       a.item.code.localeCompare(b.item.code, 'vi'))
       .map(({ item }) => item);
   }, [vouchers, subtotal, quoteItems]);
-  const currency = current?.data?.currency;
+  const currency = customerVouchers?.currency;
   if (!identity) return null;
   return <section className={styles.voucherPicker} aria-label="Chọn mã giảm giá">
     <h3>Mã giảm giá dành cho bạn <small>Chọn 1 mã cho đơn hàng</small></h3>
-    {!current && <p role="status">Đang tải mã giảm giá…</p>}
-    {current?.error && <p role="status">{current.error} <button type="button" onClick={() => setRevision(value => value + 1)}>Thử lại</button></p>}
+    {vouchersLoading && <p role="status">Đang tải mã giảm giá…</p>}
+    {vouchersError && <p role="status">{vouchersError} <button type="button" onClick={reloadVouchers}>Thử lại</button></p>}
     {items?.length === 0 && <p>Chưa có mã giảm giá khả dụng.</p>}
     {!!items?.length && <div className={styles.voucherList}>
       {items.map(item => {

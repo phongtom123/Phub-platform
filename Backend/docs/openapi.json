@@ -1994,6 +1994,17 @@
             "title": "Price",
             "type": "string"
           },
+          "promotion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProductPromotion"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ưu đãi công khai tốt nhất đang hoạt động cho 1 sản phẩm; null nếu không có ưu đãi phù hợp."
+          },
           "sku": {
             "title": "Sku",
             "type": "string"
@@ -9174,6 +9185,71 @@
           "unpriced_lines"
         ],
         "title": "ProductProfit",
+        "type": "object"
+      },
+      "ProductPromotion": {
+        "properties": {
+          "discount_amount": {
+            "description": "Số tiền giảm cho 1 sản phẩm; chuỗi 2 chữ số thập phân.",
+            "title": "Discount Amount",
+            "type": "string"
+          },
+          "discount_percent": {
+            "description": "Phần trăm giảm hiển thị (1-100).",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Discount Percent",
+            "type": "integer"
+          },
+          "discount_type": {
+            "enum": [
+              "PHAN_TRAM",
+              "SO_TIEN"
+            ],
+            "title": "Discount Type",
+            "type": "string"
+          },
+          "discounted_price": {
+            "description": "Giá sau khi áp dụng ưu đãi tốt nhất; chuỗi 2 chữ số thập phân.",
+            "title": "Discounted Price",
+            "type": "string"
+          },
+          "promotion_id": {
+            "title": "Promotion Id",
+            "type": "integer"
+          },
+          "promotion_name": {
+            "title": "Promotion Name",
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "ALL",
+              "CATEGORY",
+              "PRODUCT"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "voucher_code": {
+            "description": "Mã quy tắc khuyến mãi công khai tốt nhất đang áp dụng.",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Voucher Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "discounted_price",
+          "discount_amount",
+          "discount_percent",
+          "voucher_code",
+          "promotion_id",
+          "promotion_name",
+          "discount_type",
+          "scope"
+        ],
+        "title": "ProductPromotion",
         "type": "object"
       },
       "ProductPurchaseState": {
@@ -19868,6 +19944,18 @@
         "operationId": "catalog_facets_api_catalog_facets_get",
         "parameters": [
           {
+            "description": "Diễn giải q theo cú pháp AND, OR, NOT, ngoặc và so sánh giá >=, <=.",
+            "in": "query",
+            "name": "advanced",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Diễn giải q theo cú pháp AND, OR, NOT, ngoặc và so sánh giá >=, <=.",
+              "title": "Advanced",
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Mã LOAI_SP_CON; lặp tham số để chọn nhiều danh mục con, kết hợp bằng OR.",
             "in": "query",
             "name": "subcategory_id",
@@ -19885,7 +19973,7 @@
             }
           },
           {
-            "description": "Tìm chuỗi trong tên hoặc SKU, không phân biệt hoa/thường; ký tự đặc biệt được tìm nguyên văn.",
+            "description": "Tìm trong tên hoặc SKU; khi advanced=true hỗ trợ AND, OR, NOT, ngoặc và giá>=/giá<=.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -19899,7 +19987,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Tìm chuỗi trong tên hoặc SKU, không phân biệt hoa/thường; ký tự đặc biệt được tìm nguyên văn.",
+              "description": "Tìm trong tên hoặc SKU; khi advanced=true hỗ trợ AND, OR, NOT, ngoặc và giá>=/giá<=.",
               "title": "Q"
             }
           },
@@ -20166,6 +20254,18 @@
         "operationId": "list_products_api_catalog_products_get",
         "parameters": [
           {
+            "description": "Diễn giải q theo cú pháp AND, OR, NOT, ngoặc và so sánh giá >=, <=.",
+            "in": "query",
+            "name": "advanced",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Diễn giải q theo cú pháp AND, OR, NOT, ngoặc và so sánh giá >=, <=.",
+              "title": "Advanced",
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Mã LOAI_SP_CON; lặp tham số để chọn nhiều danh mục con, kết hợp bằng OR.",
             "in": "query",
             "name": "subcategory_id",
@@ -20183,7 +20283,7 @@
             }
           },
           {
-            "description": "Tìm chuỗi trong tên hoặc SKU, không phân biệt hoa/thường; ký tự đặc biệt được tìm nguyên văn.",
+            "description": "Tìm trong tên hoặc SKU; khi advanced=true hỗ trợ AND, OR, NOT, ngoặc và giá>=/giá<=.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -20197,7 +20297,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Tìm chuỗi trong tên hoặc SKU, không phân biệt hoa/thường; ký tự đặc biệt được tìm nguyên văn.",
+              "description": "Tìm trong tên hoặc SKU; khi advanced=true hỗ trợ AND, OR, NOT, ngoặc và giá>=/giá<=.",
               "title": "Q"
             }
           },

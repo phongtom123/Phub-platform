@@ -12,19 +12,31 @@ import {
 } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { getProfile, ShoppingError } from "@/lib/shopping/client";
+import { getProfile, listVouchers, ShoppingError } from "@/lib/shopping/client";
 import {
   mergeStoredCarts,
   restoreCart,
   type StoredCartLine,
 } from "@/lib/shopping/cart-storage";
 import { getProductAvailability, readJson, validateProduct } from "@/lib/catalog/client";
+import { bestVoucherForCart } from "@/lib/catalog/promotions";
 import { productStock } from "@/lib/catalog/product-stock-store";
 import { safeImageUrl } from "@/lib/catalog/types";
-import type { CartLine, CustomerProfile } from "@/lib/shopping/types";
+import type { CartLine, CustomerProfile, CustomerVouchers } from "@/lib/shopping/types";
+import { normalizeVoucherCode } from "@/lib/shopping/voucher";
 import styles from "./shopping.module.css";
 import { getAvailability, MAX_QUANTITY } from "@/lib/shopping/availability";
 import { automaticRefresh } from "@/lib/automaticRefresh";
+
+function shouldLoadCustomerVouchers(pathname: string): boolean {
+  return (
+    pathname === "/"
+    || pathname === "/main/landing"
+    || pathname.startsWith("/main/product")
+    || pathname === "/cart"
+    || pathname.startsWith("/checkout")
+  );
+}
 
 type AuthStatus = "loading" | "authenticated" | "guest" | "unavailable";
 interface ShoppingState {
@@ -42,7 +54,13 @@ interface ShoppingState {
   stockError: string;
   taxRate: string | null;
   checkoutVoucher: string | null;
+  voucherIsAuto: boolean;
+  customerVouchers: CustomerVouchers | null;
+  vouchersLoading: boolean;
+  vouchersError: string;
+  reloadVouchers: () => void;
   setCheckoutVoucher: (code: string | null) => void;
+  rejectAutoVoucher: (code: string) => void;
   refreshStock: () => void;
   refreshSession: () => Promise<void>;
   add: (
@@ -88,10 +106,68 @@ export function ShoppingProvider({ children }: { children: ReactNode }) {
   const [cartRestoring, setCartRestoring] = useState(false);
   const [addingProductIds, setAddingProductIds] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
-  const [voucherSelection, setVoucherSelection] = useState<{ customerId: string; code: string } | null>(null);
-  const checkoutVoucher = customer && voucherSelection?.customerId === customer.customer_id
-    ? voucherSelection.code
+  const [manualVoucher, setManualVoucher] = useState<{ customerId: string; code: string | null } | null>(null);
+  const [voucherRevision, setVoucherRevision] = useState(0);
+  const [vouchersResult, setVouchersResult] = useState<{
+    customerId: string;
+    revision: number;
+    data?: CustomerVouchers;
+    error?: string;
+  } | null>(null);
+  const [rejectedAuto, setRejectedAuto] = useState<{ key: string; codes: string[] }>({ key: "", codes: [] });
+  const shouldFetchVouchers = authStatus === "authenticated" && Boolean(customer?.customer_id) && shouldLoadCustomerVouchers(pathname);
+  const currentVouchersResult = customer && vouchersResult?.customerId === customer.customer_id && vouchersResult.revision === voucherRevision
+    ? vouchersResult
     : null;
+  const customerVouchers = authStatus === "authenticated" ? currentVouchersResult?.data ?? null : null;
+  const vouchersError = authStatus === "authenticated" ? currentVouchersResult?.error ?? "" : "";
+  const vouchersLoading = shouldFetchVouchers && !currentVouchersResult;
+
+  useEffect(() => {
+    if (!shouldFetchVouchers || !customer?.customer_id || currentVouchersResult) return;
+    const customerId = customer.customer_id;
+    const controller = new AbortController();
+    listVouchers(controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setVouchersResult({ customerId, revision: voucherRevision, data });
+        }
+      })
+      .catch((reason) => {
+        if (!controller.signal.aborted) {
+          setVouchersResult({
+            customerId,
+            revision: voucherRevision,
+            error: reason instanceof Error ? reason.message : "Không tải được mã giảm giá.",
+          });
+        }
+      });
+    return () => controller.abort();
+  }, [shouldFetchVouchers, customer?.customer_id, voucherRevision, currentVouchersResult]);
+
+  const selectedSignature = useMemo(
+    () => JSON.stringify(
+      selectedLines
+        .map(({ sku, quantity, unit_price, category_id, unavailable }) => [sku, quantity, unit_price, category_id ?? null, Boolean(unavailable)])
+        .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+    ),
+    [selectedLines],
+  );
+  const autoRejectKey = JSON.stringify([customer?.customer_id ?? "", selectedSignature, voucherRevision]);
+  const hasManualVoucher = Boolean(customer && manualVoucher?.customerId === customer.customer_id);
+  const autoVoucher = useMemo(() => {
+    if (hasManualVoucher || !customerVouchers || !selectedLines.length || selectedLines.some(line => line.unavailable)) {
+      return null;
+    }
+    const excluded = rejectedAuto.key === autoRejectKey && rejectedAuto.codes.length
+      ? new Set(rejectedAuto.codes)
+      : undefined;
+    return bestVoucherForCart(customerVouchers.items, selectedLines, excluded);
+  }, [hasManualVoucher, customerVouchers, selectedLines, rejectedAuto, autoRejectKey]);
+  const checkoutVoucher = hasManualVoucher
+    ? manualVoucher!.code
+    : autoVoucher;
+  const voucherIsAuto = !hasManualVoucher && Boolean(autoVoucher);
   const [stockResult, setStockResult] = useState<{
     key: string; quantities: Record<string, number>; taxRate: string | null; error: string;
   } | null>(null);
@@ -168,6 +244,7 @@ export function ShoppingProvider({ children }: { children: ReactNode }) {
             if (product.sku !== entry.sku) throw new Error("SKU changed");
             next.push({
               ...entry,
+              category_id: product.category.id,
               name: product.name,
               image: safeImageUrl(product.images[0]?.url),
               unit_price: product.price,
@@ -332,6 +409,7 @@ export function ShoppingProvider({ children }: { children: ReactNode }) {
                 ? {
                     ...item,
                     quantity: item.quantity + quantity,
+                    category_id: actual.category.id,
                     name: actual.name,
                     image: safeImageUrl(actual.images[0]?.url),
                     unit_price: actual.price,
@@ -346,6 +424,7 @@ export function ShoppingProvider({ children }: { children: ReactNode }) {
               {
                 product_id: actual.id,
                 sku: actual.sku,
+                category_id: actual.category.id,
                 quantity,
                 selected: true,
                 name: actual.name,
@@ -429,8 +508,10 @@ export function ShoppingProvider({ children }: { children: ReactNode }) {
     if (owner.current !== customerId) return;
     const quantities = new Map<string, number>();
     for (const item of items) quantities.set(item.sku, (quantities.get(item.sku) || 0) + item.quantity);
-    // The committed order may reserve stock. Discard its previous display cache.
+    // The committed order may reserve stock or consume a voucher use.
     for (const sku of quantities.keys()) productStock.reload(sku);
+    setManualVoucher(null);
+    setVoucherRevision(value => value + 1);
     persist(
       linesRef.current.flatMap((line) => {
         const remaining = line.quantity - (quantities.get(line.sku) || 0);
@@ -455,8 +536,22 @@ export function ShoppingProvider({ children }: { children: ReactNode }) {
         stockError,
         taxRate,
         checkoutVoucher,
+        voucherIsAuto,
+        customerVouchers,
+        vouchersLoading,
+        vouchersError,
+        reloadVouchers: () => setVoucherRevision(value => value + 1),
         setCheckoutVoucher: (code) => {
-          setVoucherSelection(code && customer ? { customerId: customer.customer_id, code } : null);
+          setManualVoucher(customer ? { customerId: customer.customer_id, code: normalizeVoucherCode(code) } : null);
+        },
+        rejectAutoVoucher: (code) => {
+          const normalized = normalizeVoucherCode(code);
+          if (!normalized) return;
+          setRejectedAuto(current => {
+            const existing = current.key === autoRejectKey ? current.codes : [];
+            if (existing.includes(normalized)) return current;
+            return { key: autoRejectKey, codes: [...existing, normalized] };
+          });
         },
         refreshStock: () => setStockVersion(version => version + 1),
         notice,
@@ -500,6 +595,9 @@ export function useShopping() {
   const context = useContext(ShoppingContext);
   if (!context) throw new Error("ShoppingProvider missing");
   return context;
+}
+export function useOptionalShopping() {
+  return useContext(ShoppingContext);
 }
 export function CustomerGate({ children }: { children: ReactNode }) {
   const shop = useShopping();

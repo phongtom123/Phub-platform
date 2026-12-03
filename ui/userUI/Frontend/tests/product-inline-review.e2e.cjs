@@ -33,6 +33,7 @@ const productUrl = `${base}/main/product/${encodeURIComponent(product)}`;
           : respond({ account_id: 'TK1', username: 'fixture', role: 'KHACH_HANG', name: 'Khách kiểm thử', customer_id: 'KH1' });
         if (path.endsWith('/customer/me')) return scenario === 'guest' ? respond({ detail: 'Chưa đăng nhập.' }, 401)
           : respond({ customer_id: 'KH1', name: 'Khách kiểm thử', phone: null, address_line: null, province: null, ward: null });
+        if (path.endsWith('/customer/vouchers')) return respond({ currency: 'VND', items: [] });
         if (path.endsWith('/customer/crm/reviews/eligible')) {
           eligibilityCalls++; assert.equal(url.searchParams.get('product_id'), product);
           if (scenario === 'unavailable') return respond({ detail: 'Chưa kiểm tra được mua hàng fixture.' }, 503);

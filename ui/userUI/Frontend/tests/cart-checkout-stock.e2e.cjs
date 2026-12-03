@@ -44,6 +44,7 @@ const entries = products.map((p, i) => ({ product_id: p.id, sku: p.sku, quantity
         const product = products.find(p => path === `/api/catalog/products/${p.id}`);
         if (product) return ok(product);
         if (path.startsWith("/api/catalog/")) return ok({ items: [] });
+        if (path.endsWith("/customer/vouchers")) return ok({ currency: "VND", items: [] });
         if (path.endsWith("/checkout/quote")) return route.fulfill({ status: 503, json: { error: { message: "Quote fixture unavailable" } } });
         throw new Error(`Unexpected API request: ${path}`);
       });

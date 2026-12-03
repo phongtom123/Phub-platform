@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useShopping } from "@/components/shopping/ShoppingProvider";
 import { AddToCartButton } from "@/components/shopping/AddToCartButton";
 import { useProductStock, type ProductStock } from "@/lib/catalog/useProductStock";
+import { useResolvedProductPrice } from "@/lib/catalog/useResolvedProductPrice";
 import type { DetailProduct } from "@/data/product-details";
 import styles from "./detail.module.css";
 
@@ -42,12 +43,23 @@ export function ProductDetailActions({
   const cartAtLimit = stock.status === "available" && maximum === 0;
   const validQuantity = quantityText !== "" && Number.isSafeInteger(quantity) && quantity > 0 && maximum !== undefined && quantity <= maximum;
 
-  const actualPrice = product?.price ?? price ?? 0;
+  const listedPrice = product?.price ?? price ?? 0;
   const actualCurrency = product?.currency ?? currency ?? "VND";
-  const formattedPrice = new Intl.NumberFormat("vi-VN", {
+  const resolvedPrice = useResolvedProductPrice({
+    sku: product?.sku,
+    categoryId: product?.categoryId,
+    listedPrice: product?.listedPrice,
+    amount: product?.promotion ? Number(product.promotion.discountedPrice) : listedPrice,
+    originalAmount: product?.promotion ? listedPrice : undefined,
+    discountPercent: product?.promotion?.discountPercent,
+    promotion: product?.promotion ?? null,
+  });
+  const formatPrice = (value: number) => new Intl.NumberFormat("vi-VN", {
     style: "currency",
     currency: actualCurrency,
-  }).format(actualPrice);
+  }).format(value);
+  const hasDiscount = resolvedPrice.originalAmount !== undefined && resolvedPrice.originalAmount > resolvedPrice.amount;
+  const promotionTitle = resolvedPrice.promotion?.promotionName || resolvedPrice.promotion?.audienceLabel || null;
 
   const handleBuyNow = async () => {
     if (!product || !validQuantity || stock.status !== "available") return;
@@ -58,9 +70,36 @@ export function ProductDetailActions({
 
   return (
     <div className={styles.buyArea}>
-      <p>
-        Giá bán <strong>{formattedPrice}</strong>
-      </p>
+      {hasDiscount ? (
+        <div className={styles.priceBlock}>
+          <div className={styles.priceMainRow}>
+            <strong className={styles.salePrice}>
+              <span className={styles.srOnly}>Giá sau giảm: </span>
+              {formatPrice(resolvedPrice.amount)}
+            </strong>
+          </div>
+          <div className={styles.originalPriceRow}>
+            <del>
+              <span className={styles.srOnly}>Giá gốc: </span>
+              {formatPrice(resolvedPrice.originalAmount!)}
+            </del>
+            {resolvedPrice.discountPercent !== undefined && (
+              <span className={styles.discountPercent} aria-label={`Giảm ${resolvedPrice.discountPercent}%`}>
+                -{resolvedPrice.discountPercent}%
+              </span>
+            )}
+          </div>
+          {resolvedPrice.promotion && (
+            <small className={styles.promotionNote}>
+              {promotionTitle ? `${promotionTitle} · ` : ""}Mã {resolvedPrice.promotion.voucherCode}
+            </small>
+          )}
+        </div>
+      ) : (
+        <p>
+          Giá bán <strong>{formatPrice(resolvedPrice.amount)}</strong>
+        </p>
+      )}
 
       {!["sold_out", "inactive"].includes(stock.status) && !cartAtLimit && <div className={styles.quantityControls}>
         <span style={{ fontSize: 13, color: "#666" }}>Số lượng:</span>

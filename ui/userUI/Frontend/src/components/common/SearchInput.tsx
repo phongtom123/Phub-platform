@@ -19,8 +19,36 @@ import {
   removeVietnameseTones,
   type SearchSuggestion,
 } from "@/lib/catalog/searchSuggestions";
+import { useResolvedProductPrice } from "@/lib/catalog/useResolvedProductPrice";
 import styles from "./SearchInput.module.css";
 import { emptyFilters, type CatalogFilters } from "@/components/catalog/catalogData";
+
+function SuggestionPrice({ item }: { item: SearchSuggestion }) {
+  const resolved = useResolvedProductPrice({
+    sku: item.sku,
+    categoryId: item.categoryId,
+    listedPrice: item.listedPrice,
+    amount: item.price,
+    originalAmount: item.originalPrice,
+    discountPercent: item.discountPercent,
+    promotion: item.promotion,
+  });
+  const hasDiscount = resolved.originalAmount !== undefined && resolved.originalAmount > resolved.amount;
+  if (!hasDiscount) {
+    return <div className={styles.itemPrice}>{formatPriceDisplay(resolved.amount, item.currency)}</div>;
+  }
+  return (
+    <div className={styles.itemPriceDiscounted}>
+      <strong className={styles.itemSalePrice}>{formatPriceDisplay(resolved.amount, item.currency)}</strong>
+      <span className={styles.itemOriginalRow}>
+        <del>{formatPriceDisplay(resolved.originalAmount!, item.currency)}</del>
+        {resolved.discountPercent !== undefined && (
+          <span className={styles.itemDiscountPercent}>-{resolved.discountPercent}%</span>
+        )}
+      </span>
+    </div>
+  );
+}
 
 export interface SearchInputProps {
   onSearch: (query: string) => void;
@@ -352,9 +380,7 @@ export function SearchInput({
                             {item.sku && <span>SKU: {item.sku}</span>}
                           </div>
                         </div>
-                        <div className={styles.itemPrice}>
-                          {formatPriceDisplay(item.price, item.currency)}
-                        </div>
+                        <SuggestionPrice item={item} />
                       </button>
                     </li>
                   );

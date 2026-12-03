@@ -18,9 +18,12 @@
 .breadcrumb a, .productName { text-decoration: none; color: inherit; }
 .breadcrumb a:hover, .productName:hover { color: var(--store-primary); }
 .separator { color: var(--store-primary); }
-.price { display: flex; flex-direction: column; line-height: 1.4; }
-.price del { color: #666; font-size: 14px; font-weight: 400; }
-.price strong { font-size: 18px; font-weight: 600; }
+.price { display: flex; flex-direction: column; gap: 2px; line-height: 1.35; }
+.price strong { font-size: 18px; font-weight: 600; color: #000; }
+.price .salePrice { color: #d70018; font-weight: 700; }
+.originalPriceRow { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 6px; line-height: 1.35; }
+.price del { color: #8a8f98; font-size: 13px; font-weight: 400; text-decoration: line-through; }
+.discountPercent { color: #d70018; font-size: 13px; font-weight: 600; white-space: nowrap; }
 .taxNotice { display: block; color: var(--brand-primary-strong); font-size: 10px; font-weight: 400; line-height: 1.4; white-space: normal; }
 .rating { display: flex; align-items: center; gap: 9px; min-height: 14px; line-height: 14px; }
 .stars { display: flex; gap: 2px; }
@@ -40,7 +43,7 @@
   .compactCard .productImage img { width: 100px; height: 100px; }
   .compactCard .productName { font-size: 11px; line-height: 16.5px; min-height: 59px; padding-top: 9px; }
   .compactCard > .price { min-height: 57px; justify-content: center; }
-  .compactCard .price del { font-size: 12px; }
+  .compactCard .price del, .compactCard .discountPercent { font-size: 11px; }
   .compactCard .price strong { font-size: 14px; }
   .compactRating { gap: 5px; }
   .compactRating .stars { gap: 1.37px; }

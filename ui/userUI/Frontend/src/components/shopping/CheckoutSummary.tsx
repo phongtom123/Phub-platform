@@ -11,6 +11,8 @@ import styles from "./shopping.module.css";
 export function useCheckoutQuote(voucher: string | null) {
   const shop = useShopping();
   const normalizedVoucher = voucher?.trim().toUpperCase() || null;
+  const isAutoVoucher = shop.voucherIsAuto && normalizedVoucher !== null && normalizedVoucher === shop.checkoutVoucher?.trim().toUpperCase();
+  const waitForVouchers = shop.vouchersLoading && normalizedVoucher === null;
   const signature = JSON.stringify(
     shop.selectedLines
       .map(({ sku, quantity }) => ({ sku, quantity }))
@@ -19,6 +21,7 @@ export function useCheckoutQuote(voucher: string | null) {
   const blocked =
     shop.authStatus !== "authenticated" ||
     shop.cartLoading ||
+    waitForVouchers ||
     !shop.selectedLines.length ||
     shop.selectedLines.some((line) => line.unavailable);
   const identity = shop.customer?.customer_id;
@@ -29,6 +32,7 @@ export function useCheckoutQuote(voucher: string | null) {
     error: string;
     quote: Quote | null;
   } | null>(null);
+  const rejectAutoVoucher = shop.rejectAutoVoucher;
   useEffect(() => {
     if (blocked) return;
     const controller = new AbortController();
@@ -41,6 +45,10 @@ export function useCheckoutQuote(voucher: string | null) {
       })
       .catch((reason) => {
         if (!controller.signal.aborted) {
+          if (isAutoVoucher && normalizedVoucher) {
+            rejectAutoVoucher(normalizedVoucher);
+            return;
+          }
           setResult({
             key,
             quote: null,
@@ -52,14 +60,14 @@ export function useCheckoutQuote(voucher: string | null) {
         }
       });
     return () => controller.abort();
-  }, [key, signature, normalizedVoucher, blocked]);
+  }, [key, signature, normalizedVoucher, blocked, isAutoVoucher, rejectAutoVoucher]);
   const current = !blocked && result?.key === key ? result : null;
   const quote = current?.quote || null;
   const error = current?.error || "";
   return {
     quote,
     error,
-    loading: !blocked && !quote && !error,
+    loading: (waitForVouchers || (!blocked && !quote && !error)) && shop.authStatus === "authenticated" && !shop.cartLoading && shop.selectedLines.length > 0 && !shop.selectedLines.some(line => line.unavailable),
     reload: () => {
       setResult(null);
       setRevision((value) => value + 1);
