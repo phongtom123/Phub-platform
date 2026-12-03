@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useShopping } from "@/components/shopping/ShoppingProvider";
 import { useCheckoutQuote } from "@/components/shopping/CheckoutSummary";
+import { VoucherPicker } from "@/app/checkout/VoucherPicker";
 import styles from "./cart.module.css";
-import { cents, invoiceTotals, money, moneyFromCents, vatCents } from "@/lib/shopping/money";
+import { cents, decimal, invoiceTotals, money, moneyFromCents, vatCents } from "@/lib/shopping/money";
 import { normalizeVoucherCode } from "@/lib/shopping/voucher";
 
 interface CartQuantityInputProps {
@@ -87,8 +88,9 @@ export function ShoppingCart() {
   const router = useRouter();
   const shop = useShopping();
   const [checkingStock, setCheckingStock] = useState(false);
-  const [voucherDraft, setVoucherDraft] = useState(shop.checkoutVoucher || "");
+  const [voucherDraft, setVoucherDraft] = useState<string | null>(null);
   const appliedVoucher = shop.checkoutVoucher;
+  const displayedVoucher = voucherDraft ?? appliedVoucher ?? "";
   const checkoutPending = useRef(false);
   const { quote, loading: quoteLoading, error: quoteError, reload: reloadQuote } = useCheckoutQuote(appliedVoucher);
   const voucherConfirmed = !!appliedVoucher && quote?.voucher_code === appliedVoucher;
@@ -289,8 +291,9 @@ export function ShoppingCart() {
                   className={styles.discountForm}
                   onSubmit={(event) => {
                     event.preventDefault();
-                    const code = normalizeVoucherCode(voucherDraft);
+                    const code = normalizeVoucherCode(displayedVoucher);
                     if (!code) return;
+                    setVoucherDraft(code);
                     if (code === appliedVoucher) reloadQuote();
                     else shop.setCheckoutVoucher(code);
                   }}
@@ -299,23 +302,23 @@ export function ShoppingCart() {
                     Mã giảm giá
                     <input
                       name="voucher"
-                      value={voucherDraft}
+                      value={displayedVoucher}
                       maxLength={100}
                       placeholder="Nhập mã voucher"
                       disabled={shop.authStatus !== "authenticated" || quoteLoading}
                       onChange={(event) => setVoucherDraft(event.target.value)}
                     />
                   </label>
-                  <button type="submit" disabled={shop.authStatus !== "authenticated" || quoteLoading || !voucherDraft.trim()}>
+                  <button type="submit" disabled={shop.authStatus !== "authenticated" || quoteLoading || !displayedVoucher.trim()}>
                     Áp dụng vào sản phẩm đã chọn
                   </button>
                 </form>
-                {shop.authStatus === "guest" && <p className={styles.voucherMessage}>Đăng nhập để kiểm tra và áp dụng voucher.</p>}
+                {shop.authStatus === "guest" && <p className={styles.voucherMessage}>Đăng nhập để kiểm tra và áp dụng chương trình khuyến mãi / voucher.</p>}
                 {appliedVoucher && (
                   <div className={styles.voucherStatus}>
                     <span role={quoteError ? "alert" : "status"}>
                       {voucherConfirmed
-                        ? `✓ Đã áp dụng ${appliedVoucher}`
+                        ? (shop.voucherIsAuto ? `✓ Tự động áp dụng ưu đãi tốt nhất: ${appliedVoucher}` : `✓ Đã áp dụng ${appliedVoucher}`)
                         : quoteLoading
                           ? `Đang kiểm tra ${appliedVoucher}…`
                           : quoteError || `Chưa áp dụng ${appliedVoucher}`}
@@ -330,6 +333,19 @@ export function ShoppingCart() {
                       Bỏ mã
                     </button>
                   </div>
+                )}
+                {shop.authStatus === "authenticated" && shop.selectedLines.length > 0 && (
+                  <VoucherPicker
+                    items={quote?.items}
+                    subtotal={quote?.subtotal ?? decimal(selectedTotal)}
+                    confirmedCode={voucherConfirmed ? appliedVoucher : null}
+                    disabled={quoteLoading}
+                    onSelect={(code) => {
+                      setVoucherDraft(code);
+                      if (code === appliedVoucher) reloadQuote();
+                      else shop.setCheckoutVoucher(code);
+                    }}
+                  />
                 )}
               </div>
               <div className={styles.totals}>

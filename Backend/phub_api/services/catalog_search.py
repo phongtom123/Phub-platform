@@ -4,6 +4,8 @@ from decimal import Decimal, InvalidOperation
 import json
 import re
 
+from phub_api.services.catalog_promotions import effective_price
+
 
 @dataclass(frozen=True)
 class SearchExpression:
@@ -141,9 +143,9 @@ def matches_advanced_search(expression: SearchExpression, product) -> bool:
         value = f"{product.name} {product.sku}".casefold()
         return str(expression.value) in value
     if expression.operator == "price_gte":
-        return product.price >= expression.value
+        return effective_price(product) >= expression.value
     if expression.operator == "price_lte":
-        return product.price <= expression.value
+        return effective_price(product) <= expression.value
     if expression.operator == "not":
         if expression.left is None:
             raise ValueError("Biểu thức NOT không có điều kiện.")

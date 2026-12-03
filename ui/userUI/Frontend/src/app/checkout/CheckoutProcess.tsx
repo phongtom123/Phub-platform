@@ -66,8 +66,9 @@ export function CheckoutProcess({}: { confirmation?: boolean } = {}) {
   const contactPhone = pickupPhone ?? shop.customer?.phone ?? "";
   const normalizedPickupPhone = contactPhone.replace(/[ ()-]/g, "").trim();
   const isPickup = fulfillmentMethod === "TAI_CUA_HANG";
-  const [voucherCode, setVoucherCode] = useState(shop.checkoutVoucher || "");
+  const [voucherDraft, setVoucherDraft] = useState<string | null>(null);
   const appliedVoucher = shop.checkoutVoucher;
+  const voucherCode = voucherDraft ?? appliedVoucher ?? "";
 
   // Quote & submission states
   const { quote, loading: quoteLoading, error: quoteError, reload: reloadQuote } = useCheckoutQuote(appliedVoucher);
@@ -222,13 +223,14 @@ export function CheckoutProcess({}: { confirmation?: boolean } = {}) {
     e.preventDefault();
     const code = normalizeVoucherCode(voucherCode);
     if (code) {
+      setVoucherDraft(code);
       if (code === appliedVoucher) reloadQuote();
       else shop.setCheckoutVoucher(code);
     }
   };
 
   const handleRemoveVoucher = () => {
-    setVoucherCode("");
+    setVoucherDraft("");
     shop.setCheckoutVoucher(null);
   };
 
@@ -289,7 +291,7 @@ export function CheckoutProcess({}: { confirmation?: boolean } = {}) {
           paymentMethod === "cod" ? "cash" : "bank_transfer");
       } catch { /* Order is already committed; storage failure must not report checkout failure. */ }
       setOrderReceipt(receipt);
-      shop.setCheckoutVoucher(null);
+      setVoucherDraft(null);
       shop.completeOrder(
         shop.selectedLines.map((l) => ({ sku: l.sku, quantity: l.quantity })),
         shop.customer?.customer_id || ""
@@ -858,7 +860,7 @@ export function CheckoutProcess({}: { confirmation?: boolean } = {}) {
                   maxLength={100}
                   disabled={submitting}
                   value={voucherCode}
-                  onChange={(e) => setVoucherCode(e.target.value)}
+                  onChange={(e) => setVoucherDraft(e.target.value)}
                   style={{
                     flex: 1,
                     height: 38,
@@ -913,7 +915,7 @@ export function CheckoutProcess({}: { confirmation?: boolean } = {}) {
                 confirmedCode={voucherConfirmed ? appliedVoucher : null}
                 disabled={submitting || quoteLoading}
                 onSelect={code => {
-                  setVoucherCode(code);
+                  setVoucherDraft(code);
                   if (code === appliedVoucher) reloadQuote();
                   else shop.setCheckoutVoucher(code);
                 }}

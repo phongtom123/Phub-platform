@@ -15,6 +15,10 @@ from phub_api.services.catalog import specifications_from_text
 from phub_api.services.catalog import CatalogService
 
 
+def last_product_request(requests):
+    return [request for request in requests if request.url.path.endswith("/SAN_PHAM")][-1]
+
+
 def test_public_list_contract_and_database_visibility_filters(catalog_client):
     client, _, requests, _ = catalog_client
     response = client.get("/api/catalog/products")
@@ -64,7 +68,8 @@ def test_product_gallery_uses_direct_media_primary_then_position(catalog_client)
 def test_search_is_a_quoted_literal_on_name_or_sku(catalog_client, search):
     client, _, requests, _ = catalog_client
     assert client.get("/api/catalog/products", params={"q": search}).status_code == 200
-    value = requests[-1].url.params["or"]
+    product_req = last_product_request(requests)
+    value = product_req.url.params["or"]
     decoder = json.JSONDecoder()
     prefix = "(ten_sp.imatch."
     assert value.startswith(prefix)
@@ -75,7 +80,7 @@ def test_search_is_a_quoted_literal_on_name_or_sku(catalog_client, search):
     assert suffix[len(",sku.imatch.") + end:] == ")"
     assert name_pattern == sku_pattern == re.escape(search)
     assert re.search(name_pattern, search.swapcase(), re.IGNORECASE)
-    assert requests[-1].url.params["trang_thai"] == "eq.1"
+    assert product_req.url.params["trang_thai"] == "eq.1"
 
 
 def test_advanced_search_supports_boolean_terms_and_inclusive_price_ranges(catalog_client):
@@ -150,7 +155,7 @@ def test_category_ids_with_reserved_characters_cannot_add_filters(catalog_client
     client, _, requests, _ = catalog_client
     category = 'A,B).or(x.eq.1)"\\'
     assert client.get("/api/catalog/products", params={"category_id": category}).status_code == 200
-    raw = requests[-1].url.params["ma_loai_sp"]
+    raw = last_product_request(requests).url.params["ma_loai_sp"]
     assert json.loads(raw[len("in.("):-1]) == category
 
 
@@ -215,7 +220,7 @@ def test_detail_uses_same_visibility_filter_and_returns_public_product(catalog_c
     response = client.get("/api/catalog/products/SP001")
     assert response.status_code == 200
     assert response.json()["id"] == "SP001"
-    params = requests[-1].url.params
+    params = last_product_request(requests).url.params
     assert params["ma_sp"] == "eq.SP001" and params["limit"] == "1"
     assert params["trang_thai"] == "eq.1" and params["category.trang_thai"] == "eq.1"
     assert params["subcategory.trang_thai"] == "eq.1"
@@ -227,13 +232,14 @@ def test_paused_products_can_be_displayed_without_widening_default_visibility(ca
     response = client.get("/api/catalog/products?include_inactive=true")
     assert response.status_code == 200
     assert response.json()["items"][0]["is_active"] is False
-    assert requests[-1].url.params["trang_thai"] == "in.(1,2)"
-    assert requests[-1].url.params["category.trang_thai"] == "eq.1"
-    assert requests[-1].url.params["subcategory.trang_thai"] == "eq.1"
+    product_req = last_product_request(requests)
+    assert product_req.url.params["trang_thai"] == "in.(1,2)"
+    assert product_req.url.params["category.trang_thai"] == "eq.1"
+    assert product_req.url.params["subcategory.trang_thai"] == "eq.1"
     detail = client.get("/api/catalog/products/SP001?include_inactive=true")
     assert detail.json()["is_active"] is False
     client.get("/api/catalog/products")
-    assert requests[-1].url.params["trang_thai"] == "eq.1"
+    assert last_product_request(requests).url.params["trang_thai"] == "eq.1"
 
 
 @pytest.mark.parametrize("path,is_list", [
@@ -346,9 +352,10 @@ def test_parent_and_child_filters_must_both_match_the_product_type(catalog_clien
         ("category_id", "PC"), ("subcategory_id", "LAPTOP_GAMING"),
     ])
     assert response.status_code == 200
-    assert requests[-1].url.params["ma_loai_sp"] == 'in.("PC")'
-    assert requests[-1].url.params["ma_loai_sp_con"] == 'in.("LAPTOP_GAMING")'
-    assert "or" not in requests[-1].url.params
+    product_req = last_product_request(requests)
+    assert product_req.url.params["ma_loai_sp"] == 'in.("PC")'
+    assert product_req.url.params["ma_loai_sp_con"] == 'in.("LAPTOP_GAMING")'
+    assert "or" not in product_req.url.params
 
 
 def test_categories_and_children_read_all_database_pages(catalog_client):
@@ -450,7 +457,7 @@ def test_configured_currency_and_status_are_scoped_to_catalog(catalog_client):
     repository.currency, repository.active_status = "USD", 2
     response = client.get("/api/catalog/products")
     assert response.json()["items"][0]["currency"] == "USD"
-    assert requests[-1].url.params["trang_thai"] == "eq.2"
+    assert last_product_request(requests).url.params["trang_thai"] == "eq.2"
 
 
 @pytest.mark.parametrize("fails", [False, True])

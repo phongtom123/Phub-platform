@@ -12,6 +12,7 @@ import { StockStatus } from "./StockStatus";
 import type { ProductCardProps } from "./ProductCard";
 import styles from "./ProductListCard.module.css";
 import { CatalogImage } from "./CatalogImage";
+import { useResolvedProductPrice } from "@/lib/catalog/useResolvedProductPrice";
 
 export interface ProductListCardProps extends Omit<ProductCardProps, "actions" | "onSelect"> {
   sku: string;
@@ -28,7 +29,16 @@ export interface ProductListCardProps extends Omit<ProductCardProps, "actions" |
 }
 
 /** Presentational catalog row. The caller owns API data and session-only comparison state. */
-export function ProductListCard({ name, href, imageSrc, imageAlt, sku, description, specifications, amount, originalAmount, currency, locale, rating, reviewCount, stock, cartAction, compared = false, wished = false, onCompare, onWish, onEnquire, className }: ProductListCardProps) {
+export function ProductListCard({ name, href, imageSrc, imageAlt, sku, category, listedPrice, promotion, description, specifications, amount, originalAmount, discountPercent, currency, locale, rating, reviewCount, stock, cartAction, compared = false, wished = false, onCompare, onWish, onEnquire, className }: ProductListCardProps) {
+  const resolved = useResolvedProductPrice({
+    sku,
+    categoryId: category,
+    listedPrice,
+    amount,
+    originalAmount,
+    discountPercent,
+    promotion,
+  });
   return <article className={[styles.card, className].filter(Boolean).join(" ")} aria-label={name}>
     <div className={styles.body}>
       <div className={styles.media}>
@@ -38,7 +48,7 @@ export function ProductListCard({ name, href, imageSrc, imageAlt, sku, descripti
       <div className={styles.details}>
         <p className={styles.sku}>SKU {sku}</p>
         <h2><Link href={href}>{name}{description && <span> — {description}</span>}</Link></h2>
-        <Price amount={amount} originalAmount={originalAmount} currency={currency} locale={locale} className={styles.price} />
+        <Price amount={resolved.amount} originalAmount={resolved.originalAmount} discountPercent={resolved.discountPercent} currency={currency} locale={locale} uiLocale="vi" className={styles.price} />
         {cartAction ? <div className={styles.cart}>{cartAction}</div> : <Button variant="outlinePrimary" className={styles.cart} disabled title="Chưa kết nối API giỏ hàng">
           <Image src="/icons/header/cart.svg" alt="" width={20} height={20} />Thêm vào giỏ (chưa khả dụng)
         </Button>}

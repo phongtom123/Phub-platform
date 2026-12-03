@@ -49,6 +49,8 @@ def filtered_catalog(catalog_client, product_row):
             assert params["order.trang_thai"] == "in.(MOI,XAC_NHAN,DANG_CHUAN_BI)"
             assert "ma_kh" not in params["select"].split(",") and "ma_donhang" not in params["select"].split(",")
             data = [row for row in reservations if row["status"] in {"MOI", "XAC_NHAN", "DANG_CHUAN_BI"}]
+        elif table == "VOUCHER":
+            data = []
         else:
             assert table == "TON_KHO" and params["warehouse.trang_thai"] == "eq.1"
             data = [row for row in stocks if row["ma_kho"] != 3]
@@ -80,7 +82,8 @@ def test_price_range_inclusive_filters_database_before_pagination(filtered_catal
     body = response.json()
     assert [product["id"] for product in body["items"]] == ["P3"]
     assert body["pagination"] == {"page": 2, "page_size": 1, "total": 3, "total_pages": 3}
-    assert calls[-1].url.params.get_list("gia_ban_hien_tai") == ["gte.200", "lte.400"]
+    product_calls = [call for call in calls if call.url.path.endswith("/SAN_PHAM")]
+    assert product_calls[-1].url.params.get_list("gia_ban_hien_tai") == ["gte.200", "lte.400"]
 
 
 @pytest.mark.parametrize("raw, expected", [

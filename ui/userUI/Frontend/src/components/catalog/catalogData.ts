@@ -1,10 +1,13 @@
 import type { ProductCardProps } from "@/components/common/ProductCard";
+import type { ProductPromotionDisplay } from "@/lib/catalog/types";
 
-export type CatalogProduct = Pick<ProductCardProps, "name" | "imageSrc" | "amount" | "originalAmount" | "stock" | "rating" | "reviewCount" | "currency" | "locale"> & {
+export type CatalogProduct = Pick<ProductCardProps, "name" | "imageSrc" | "amount" | "originalAmount" | "discountPercent" | "stock" | "rating" | "reviewCount" | "currency" | "locale"> & {
   id: string; category: string; brand: string; color: string; position: number; isActive?: boolean;
   subcategory: string;
   sku: string; description: string; specifications: { label: string; value: string }[];
   categoryName?: string; subcategoryName?: string;
+  listedPrice?: string;
+  promotion?: ProductPromotionDisplay | null;
 };
 export interface CatalogFilters { categories: string[]; subcategories: string[]; price: string; color: string; brand: string; inStock: boolean; minPrice?: string; maxPrice?: string; stockStatus?: "" | "in-stock" | "out-of-stock"; specs?: Record<string, string[]> }
 export type CatalogSort = "position" | "price-asc" | "price-desc" | "name";

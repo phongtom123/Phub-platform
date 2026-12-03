@@ -5,10 +5,23 @@ import Link from "next/link";
 import { Button } from "@/components/common/Button";
 import { Price } from "@/components/common/Price";
 import { CatalogImage } from "@/components/common/CatalogImage";
-import { ProductPreviewActions } from "@/components/shopping/ProductPreviewActions";
+import { useResolvedProductPrice } from "@/lib/catalog/useResolvedProductPrice";
 import { productHref } from "@/lib/catalog/types";
 import type { HomeProduct } from "./homeData";
 import styles from "./Home.module.css";
+
+function HomeDialogPrice({ product }: { product: HomeProduct }) {
+  const resolved = useResolvedProductPrice({
+    sku: product.sku,
+    categoryId: product.category,
+    listedPrice: product.listedPrice,
+    amount: product.amount,
+    originalAmount: product.originalAmount,
+    discountPercent: product.discountPercent,
+    promotion: product.promotion,
+  });
+  return <Price amount={resolved.amount} originalAmount={resolved.originalAmount} discountPercent={resolved.discountPercent} currency={product.currency} locale="vi-VN" uiLocale="vi" />;
+}
 
 export type HomeDialogContent =
   | { type: "product"; product: HomeProduct }
@@ -33,7 +46,7 @@ export function HomeDialog({ content, onClose, onSelect }: { content: HomeDialog
       {content.type === "product" && <div className={styles.productPreview}>
         <CatalogImage src={content.product.imageSrc} alt={content.product.name} width={280} height={280} />
         <div>
-          <Price amount={content.product.amount} originalAmount={content.product.originalAmount} currency={content.product.currency} locale="vi-VN" uiLocale="vi" />
+          <HomeDialogPrice product={content.product} />
           <p>Thông tin sản phẩm từ catalog PHUB.</p>
           <p><Link href={productHref(content.product.id)} onClick={onClose} className="text-blue-600 underline">Xem chi tiết sản phẩm</Link></p>
           <Button onClick={onClose}>Tiếp tục xem sản phẩm</Button>
@@ -42,7 +55,7 @@ export function HomeDialog({ content, onClose, onSelect }: { content: HomeDialog
       {content.type === "catalog" && <div className={styles.catalogGrid}>
         {content.products.map(product => <button className={styles.catalogItem} key={product.id} onClick={() => { onSelect(product); dialog.current?.scrollTo(0, 0); }}>
           <CatalogImage src={product.imageSrc} alt="" width={150} height={150} />
-          <span>{product.name}</span><Price amount={product.amount} originalAmount={product.originalAmount} currency={product.currency} locale="vi-VN" uiLocale="vi" />
+          <span>{product.name}</span><HomeDialogPrice product={product} />
         </button>)}
       </div>}
       {content.type === "financing" && <p>Dịch vụ trả góp chưa được kết nối API.</p>}

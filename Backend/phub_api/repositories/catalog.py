@@ -15,6 +15,13 @@ PRODUCT_COLUMNS = (
     "subcategory:LOAI_SP_CON!SAN_PHAM_loai_sp_con_fkey!inner(ma_loai_sp_con,ten_loai_sp_con,trang_thai),"
     "product_media:MEDIA!MEDIA_product_fkey(ma_media,url,alt_text,thu_tu,la_anh_chinh)"
 )
+PUBLIC_PROMOTION_COLUMNS = (
+    "ma_voucher,ma_ctkm,ma_code,loai_giam,gia_tri_giam::text,giam_toi_da::text,"
+    "gia_tri_don_toi_thieu::text,gioi_han_tong_luot,ma_loai_sp_ap_dung,pham_vi_san_pham,"
+    "trang_thai,doi_tuong_ap_dung,"
+    "promotion:CHUONG_TRINH_KHUYEN_MAI!inner(ma_ctkm,ten_chuong_trinh,ngay_bat_dau,ngay_ket_thuc,trang_thai),"
+    "products:KHUYEN_MAI_SAN_PHAM(sku)"
+)
 BATCH_SIZE = 500
 
 
@@ -51,6 +58,28 @@ class CatalogRepository:
             .lte("ngay_bat_dau", local_now).gte("ngay_ket_thuc", local_now)
             .not_.is_("ma_media_banner", "null")
             .order("ngay_bat_dau", desc=True).order("ma_ctkm", desc=True).limit(20).execute().data)
+
+    def active_public_promotions(self, local_now: str):
+        return list(all_rows(
+            lambda: self.client.table("VOUCHER").select(PUBLIC_PROMOTION_COLUMNS)
+            .eq("trang_thai", "HOAT_DONG")
+            .eq("doi_tuong_ap_dung", "TAT_CA")
+            .eq("promotion.trang_thai", "HOAT_DONG")
+            .lte("promotion.ngay_bat_dau", local_now)
+            .gte("promotion.ngay_ket_thuc", local_now)
+            .order("ma_voucher")
+        ))
+
+    def voucher_usage_rows(self, voucher_ids: list[int]):
+        if not voucher_ids:
+            return []
+        ids = sorted(set(voucher_ids))
+        return list(all_rows(
+            lambda: self.client.table("SU_DUNG_VOUCHER")
+            .select("ma_voucher")
+            .in_("ma_voucher", ids)
+            .order("ma_su_dung")
+        ))
 
     def apply_filters(self, query, filters: CatalogQuery):
         if filters.q:

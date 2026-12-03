@@ -26,6 +26,8 @@ def facets_catalog(catalog_client, product_row):
 
     def handle(request):
         assert request.method == "GET"
+        if request.url.path.endswith("/VOUCHER"):
+            return httpx.Response(200, json=[], headers={"content-range": "0-0/0"})
         assert request.url.path.endswith("/SAN_PHAM")
         params = request.url.params
         assert params["trang_thai"] == params["category.trang_thai"] == params["subcategory.trang_thai"] == "eq.1"

@@ -3,9 +3,10 @@ const assert=require('node:assert/strict');
 const {chromium}=require(process.env.PHUB_PLAYWRIGHT_MODULE||'playwright');
 const base=process.env.PHUB_USER_TEST_URL||'http://localhost:3001';
 const profile={customer_id:'VOUCHER-TEST',name:'Voucher Test',phone:'0901234567',address_line:'Test address',province:'Test city',ward:'Test ward',payment_bypass_enabled:false};
-const product={id:'P',sku:'S',name:'Voucher product',price:'2000000.00',currency:'VND',category:{id:'C',name:'Category'},subcategory:{id:'SC',name:'Sub'},brand:null,description:null,unit:'Cái',warranty_months:12,images:[],specifications:[]};
+const product={id:'P',sku:'S',name:'Voucher product',price:'2000000.00',currency:'VND',category:{id:'L_LINHKIEN',name:'Linh kiện máy tính'},subcategory:{id:'SC',name:'Sub'},brand:null,description:null,unit:'Cái',warranty_months:12,images:[],specifications:[]};
 function quote(code=null){
- const discount=code==='COMP20'?'400000.00':code?'100000.00':'0.00',total=code==='COMP20'?'1600000.00':code?'1900000.00':'2000000.00';
+ const discount=code==='COMP20'?'400000.00':code==='PICK250'?'250000.00':code?'100000.00':'0.00';
+ const total=code==='COMP20'?'1600000.00':code==='PICK250'?'1750000.00':code?'1900000.00':'2000000.00';
  return {currency:'VND',tax_application:'invoice',shipping_status:'not_quoted',voucher_code:code,subtotal:'2000000.00',discount_total:discount,tax_total:'0.00',total,
   items:[{sku:'S',warehouse_id:1,category_id:'L_LINHKIEN',name:product.name,unit:product.unit,quantity:1,unit_price:product.price,gross_total:product.price,discount,tax_rate:'10.00',tax_amount:'0.00',line_total:total}]};
 }
@@ -16,7 +17,7 @@ function quote(code=null){
   const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[],codes=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(()=>localStorage.setItem('phub-cart-v1:VOUCHER-TEST',JSON.stringify([{product_id:'P',sku:'S',quantity:1,selected:true}])));
-  let mode='invalid',hold=true,scoped=false;
+  let mode='accepted',hold=false,scoped=false;
   await page.route('**/api/**',async route=>{
    const request=route.request(),path=new URL(request.url()).pathname;
    if(path.endsWith('/checkout/quote')){
@@ -57,7 +58,10 @@ function quote(code=null){
   const input=page.getByRole('textbox',{name:'Mã giảm giá',exact:true}),apply=page.getByRole('button',{name:'Áp dụng',exact:true});
   const place=page.getByRole('button',{name:'Đặt hàng',exact:true}),remove=page.getByRole('button',{name:'Bỏ mã',exact:true});
   await input.waitFor();await apply.waitFor();
+  // Auto-selects the highest eligible discount (PICK250) on load
+  await page.getByText('✓ Đã áp dụng mã: PICK250',{exact:true}).waitFor();
   await page.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent==='Đặt hàng'&&!b.disabled));
+  mode='invalid';hold=true;
   await input.fill(' seed100k ');await apply.click();
   await page.getByText('Đang kiểm tra mã: SEED100K…',{exact:true}).waitFor();
   assert.equal(await page.getByText(/✓ Đã áp dụng mã:/).count(),0);assert.ok(await place.isDisabled());
@@ -91,9 +95,11 @@ function quote(code=null){
   assert.equal(await input.inputValue(),'PICK100');
   assert.ok(await picker.getByRole('button',{name:'Chọn mã PICK100',exact:true}).isDisabled());
   scoped=true;await page.reload({waitUntil:'domcontentloaded'});
-  await picker.getByRole('button',{name:'Chọn mã COMP20',exact:true}).waitFor();
+  // After reload, auto-selects best scoped discount (COMP20 = 400k)
+  await page.getByText('✓ Đã áp dụng mã: COMP20',{exact:true}).waitFor();
   await page.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent==='Đặt hàng'&&!b.disabled));
   assert.equal(await picker.getByRole('article').first().getAttribute('aria-label'),'Mã COMP20');
+  assert.ok(await picker.getByRole('button',{name:'Chọn mã COMP20',exact:true}).isDisabled());
   assert.ok(await picker.getByRole('button',{name:'Chọn mã PC_ONLY',exact:true}).isDisabled());
   assert.ok(await picker.getByRole('button',{name:'Chọn mã SKU_OTHER',exact:true}).isDisabled());
   assert.ok(await picker.getByRole('button',{name:'Chọn mã SKU_MATCH',exact:true}).isEnabled());
@@ -101,9 +107,9 @@ function quote(code=null){
   assert.ok(await picker.getByRole('button',{name:'Chọn mã COMP_MIN',exact:true}).isDisabled());
   await picker.getByText('Không có sản phẩm thuộc phạm vi áp dụng',{exact:true}).first().waitFor();
   await picker.getByRole('article',{name:'Mã COMP_MIN',exact:true}).getByText(/trong loại sản phẩm này/).waitFor();
-  await picker.getByRole('button',{name:'Chọn mã COMP20',exact:true}).click();
-  await page.getByText('✓ Đã áp dụng mã: COMP20',{exact:true}).waitFor();
   assert.match(await page.locator('aside').innerText(),/1\.760\.000/);
+  await picker.getByRole('button',{name:'Chọn mã SKU_MATCH',exact:true}).click();
+  await page.getByText('✓ Đã áp dụng mã: SKU_MATCH',{exact:true}).waitFor();
   await page.screenshot({path:require('node:path').join(require('node:os').tmpdir(),'phub-checkout-vouchers.png'),fullPage:true});
   await page.setViewportSize({width:390,height:844});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));

@@ -13,6 +13,7 @@ export interface CustomerProfile {
 export interface CartLine {
   product_id: string;
   sku: string;
+  category_id?: string | null;
   quantity: number;
   name: string;
   image: string;

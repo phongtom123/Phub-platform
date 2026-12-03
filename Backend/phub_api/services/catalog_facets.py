@@ -5,6 +5,7 @@ import re
 import unicodedata
 
 from phub_api.schemas.catalog import CatalogFacet, CatalogFacets, FacetOption
+from phub_api.services.catalog_promotions import effective_price
 
 
 def folded(value):
@@ -65,9 +66,10 @@ def build_facets(products, filters, available=None):
             brand_names.setdefault(product.brand, product.brand)
 
     def base_match(product, *, brand=True):
+        price = effective_price(product)
         return ((not brand or not filters.brand or product.brand == filters.brand)
-                and (filters.min_price is None or product.price >= filters.min_price)
-                and (filters.max_price is None or product.price <= filters.max_price)
+                and (filters.min_price is None or price >= filters.min_price)
+                and (filters.max_price is None or price <= filters.max_price)
                 and (not filters.color or (product.color is None if filters.color == "__unspecified__" else product.color and product.color.casefold() == filters.color.casefold()))
                 and (not filters.stock_status or ((product.is_active and product.sku in available) == (filters.stock_status.value == "in-stock"))))
 

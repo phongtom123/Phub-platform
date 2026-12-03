@@ -121,8 +121,7 @@ Ví dụ phản hồi sản phẩm:
 }
 ```
 
-API chưa trả rating, giảm giá hoặc sản phẩm liên quan vì schema catalog
-không có dữ liệu tương ứng. UI khách hàng đã kết nối API; xem
+API trả thêm trường tùy chọn `promotion` (`discounted_price`, `discount_amount`, `discount_percent`, `voucher_code`, `promotion_id`, `promotion_name`, `discount_type`, `scope`) tính từ các chương trình và quy tắc `TAT_CA` đang `HOAT_DONG`, trong hạn và còn tổng lượt; `price` vẫn giữ giá niêm yết gốc. Không lộ mã `HANG_KHACH` hoặc `CA_NHAN` trên API công khai; khi có khuyến mãi công khai hoạt động, lọc/sắp xếp theo giá và facets dùng giá sau giảm. API chưa trả rating hoặc sản phẩm liên quan. UI khách hàng đã kết nối API; xem
 [CATALOG-INTEGRATION.md](../../../ui/userUI/Frontend/CATALOG-INTEGRATION.md).
 Các giá trị/mã trong ví dụ chỉ minh họa, cần lấy lựa chọn thật từ API metadata.
 

@@ -1,12 +1,10 @@
 """Catalog use cases and public formatting, independent of the HTTP transport."""
 from decimal import Decimal
-from datetime import datetime, timedelta, timezone
 import json
-import os
 import re
 import unicodedata
 from urllib.parse import urlsplit
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from zoneinfo import ZoneInfo
 
 from phub_api.models.errors import CatalogError, OrderError
 from phub_api.repositories.catalog import CatalogRepository
@@ -15,6 +13,7 @@ from phub_api.schemas.catalog import (
     CatalogBanner,
     CatalogProduct,
     CatalogQuery,
+    CatalogSort,
     Category,
     CategoryTree,
     ColorOption,
@@ -31,6 +30,12 @@ from phub_api.services.catalog_availability import available_skus, available_qua
 from phub_api.services import catalog_cache
 from phub_api.config.orders import OrderSettings
 from phub_api.services.catalog_facets import build_facets, filter_products
+from phub_api.services.catalog_promotions import (
+    attach_promotions,
+    effective_price,
+    load_active_public_promotions,
+    promotion_local_now,
+)
 from phub_api.services.catalog_search import matches_advanced_search, parse_advanced_search
 
 COMPONENT_REF_PATTERN = re.compile(r"^(?:(\d+)x\s+)?((?:L_LINHKIEN_|SP|SEED_SP)\w+)$")
@@ -103,15 +108,7 @@ class CatalogService:
 
     def list_banners(self) -> list[CatalogBanner]:
         # Promotion timestamps are local wall times, matching checkout rules.
-        zone_name = os.getenv("CHECKOUT_PROMOTION_TIMEZONE", "Asia/Ho_Chi_Minh")
-        try:
-            zone = ZoneInfo(zone_name)
-        except ZoneInfoNotFoundError:
-            # Windows may have no IANA database. Current Vietnam wall time is UTC+7.
-            if zone_name not in {"Asia/Ho_Chi_Minh", "Asia/Saigon", "Asia/Bangkok"}:
-                raise CatalogError(503, "DATA_SERVICE_UNAVAILABLE", "Chưa cấu hình múi giờ khuyến mãi hợp lệ.") from None
-            zone = timezone(timedelta(hours=7))
-        now = datetime.now(zone).replace(tzinfo=None)
+        now = promotion_local_now(zone_factory=ZoneInfo)
         result = []
         for row in self.repository.banners(now.isoformat()):
             media = row.get("banner")
@@ -209,8 +206,26 @@ class CatalogService:
                 raise CatalogError(422, "VALIDATION_ERROR", str(exc)) from None
             query_filters = filters.model_copy(update={"q": None})
 
-        if filters.advanced or filters.color or filters.stock_status or filters.spec:
-            products = [self.product_from_row(row) for row in self.repository.products(query_filters)]
+        has_price_ops = (
+            filters.min_price is not None
+            or filters.max_price is not None
+            or filters.sort != CatalogSort.DEFAULT
+            or filters.advanced
+        )
+        rules = load_active_public_promotions(self.repository) if has_price_ops else None
+
+        if (rules and has_price_ops) or filters.advanced or filters.color or filters.stock_status or filters.spec:
+            fetch_filters = (
+                query_filters.model_copy(update={"min_price": None, "max_price": None, "sort": CatalogSort.DEFAULT})
+                if (rules and has_price_ops) else query_filters
+            )
+            products = [self.product_from_row(row) for row in self.repository.products(fetch_filters)]
+            if rules:
+                attach_promotions(products, rules)
+            if rules and filters.min_price is not None:
+                products = [product for product in products if effective_price(product) >= filters.min_price]
+            if rules and filters.max_price is not None:
+                products = [product for product in products if effective_price(product) <= filters.max_price]
             if filters.spec:
                 products = filter_products(self.resolve_component_specs(products), filters.spec)
             if filters.color:
@@ -224,14 +239,22 @@ class CatalogService:
                 products = [product for product in products if product.stock_status == filters.stock_status]
             if expression:
                 products = [product for product in products if matches_advanced_search(expression, product)]
+            if rules and filters.sort == CatalogSort.PRICE_ASC:
+                products.sort(key=lambda product: (effective_price(product), product.id))
+            elif rules and filters.sort == CatalogSort.PRICE_DESC:
+                products.sort(key=lambda product: (-effective_price(product), product.id))
             total = len(products)
             start = (filters.page - 1) * filters.page_size
             items = self.resolve_component_specs(products[start:start + filters.page_size])
+            if rules is None and items:
+                attach_promotions(items, load_active_public_promotions(self.repository))
         else:
             rows, total = self.repository.page(filters)
             if total is None:
                 raise RuntimeError("Catalog exact count missing")
             items = self.resolve_component_specs([self.product_from_row(row) for row in rows])
+            if rules is None and items:
+                attach_promotions(items, load_active_public_promotions(self.repository))
         return ProductPage(items=items, pagination=Pagination(
             page=filters.page, page_size=filters.page_size, total=total,
             total_pages=(total + filters.page_size - 1) // filters.page_size,
@@ -254,12 +277,16 @@ class CatalogService:
                 raise CatalogError(422, "VALIDATION_ERROR", str(exc)) from None
             scope = scope.model_copy(update={"q": None})
         products = self.resolve_component_specs([self.product_from_row(row) for row in self.repository.products(scope)])
+        if products and (filters.min_price is not None or filters.max_price is not None or filters.advanced):
+            rules = load_active_public_promotions(self.repository)
+            if rules:
+                attach_promotions(products, rules)
         if expression:
             products = [product for product in products if matches_advanced_search(expression, product)]
         available = available_skus(self.repository, [product.sku for product in products]) if filters.stock_status else None
         return build_facets(products, filters, available)
 
-    def get_product(self, product_id: str, include_inactive=False) -> CatalogProduct:
+    def get_product(self, product_id: str, include_inactive=False, include_promotion=True) -> CatalogProduct:
         try:
             identifier = clean_text(product_id)
         except ValueError:
@@ -269,10 +296,13 @@ class CatalogService:
         row = self.repository.find(identifier, include_inactive)
         if row is None:
             raise CatalogError(404, "PRODUCT_NOT_FOUND", "Không tìm thấy sản phẩm.")
-        return self.resolve_component_specs([self.product_from_row(row)])[0]
+        product = self.resolve_component_specs([self.product_from_row(row)])[0]
+        if include_promotion:
+            attach_promotions([product], load_active_public_promotions(self.repository))
+        return product
 
     def check_availability(self, product_id: str, quantity: int) -> ProductAvailability:
-        product = self.get_product(product_id, include_inactive=True)
+        product = self.get_product(product_id, include_inactive=True, include_promotion=False)
         if not product.is_active:
             return ProductAvailability(id=product.id, sku=product.sku, quantity=quantity, available=False, is_active=False)
         available = available_quantities(self.repository, [product.sku]).get(product.sku, 0)

@@ -1,7 +1,7 @@
 from decimal import Decimal
 import json
 from enum import Enum
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator, model_validator
 
@@ -143,6 +143,21 @@ class Specification(BaseModel):
     value: str
 
 
+class ProductPromotion(BaseModel):
+    discounted_price: Decimal = Field(ge=0, max_digits=18, decimal_places=2, description="Giá sau khi áp dụng ưu đãi tốt nhất; chuỗi 2 chữ số thập phân.")
+    discount_amount: Decimal = Field(gt=0, max_digits=18, decimal_places=2, description="Số tiền giảm cho 1 sản phẩm; chuỗi 2 chữ số thập phân.")
+    discount_percent: int = Field(ge=1, le=100, description="Phần trăm giảm hiển thị (1-100).")
+    voucher_code: str = Field(min_length=1, max_length=100, description="Mã quy tắc khuyến mãi công khai tốt nhất đang áp dụng.")
+    promotion_id: int
+    promotion_name: str
+    discount_type: Literal["PHAN_TRAM", "SO_TIEN"]
+    scope: Literal["ALL", "CATEGORY", "PRODUCT"]
+
+    @field_serializer("discounted_price", "discount_amount", when_used="json")
+    def serialize_amounts(self, value: Decimal) -> str:
+        return format(value, ".2f")
+
+
 class CatalogProduct(BaseModel):
     model_config = ConfigDict(json_schema_extra={"examples": [{
         "id": "SP001", "sku": "INTEL-I5-14400F", "name": "Intel Core i5-14400F",
@@ -171,6 +186,7 @@ class CatalogProduct(BaseModel):
     color: str | None = None
     stock_status: StockStatus | None = Field(default=None, description="Trả trạng thái khả dụng khi dùng bộ lọc tồn kho; null khi chưa kiểm tra tồn.")
     is_active: bool = Field(default=True, description="False khi admin tạm ngừng bán; không cho thêm giỏ hoặc mua.")
+    promotion: ProductPromotion | None = Field(default=None, description="Ưu đãi công khai tốt nhất đang hoạt động cho 1 sản phẩm; null nếu không có ưu đãi phù hợp.")
 
     @field_serializer("price", when_used="json")
     def serialize_price(self, value: Decimal) -> str:

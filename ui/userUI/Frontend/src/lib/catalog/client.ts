@@ -26,6 +26,20 @@ export async function readJson(response: Response): Promise<unknown> {
   return data;
 }
 
+function validPromotion(value: unknown): boolean {
+  if (value === undefined || value === null) return true;
+  if (typeof value !== "object" || Array.isArray(value)) return false;
+  const p = value as Record<string, unknown>;
+  return typeof p.discounted_price === "string" && /^\d+(\.\d{1,2})?$/.test(p.discounted_price) && Number.isFinite(Number(p.discounted_price))
+    && typeof p.discount_amount === "string" && /^\d+(\.\d{1,2})?$/.test(p.discount_amount) && Number.isFinite(Number(p.discount_amount))
+    && Number.isInteger(p.discount_percent) && Number(p.discount_percent) >= 1 && Number(p.discount_percent) <= 100
+    && typeof p.voucher_code === "string" && p.voucher_code.trim().length > 0
+    && Number.isInteger(p.promotion_id)
+    && typeof p.promotion_name === "string" && p.promotion_name.trim().length > 0
+    && (p.discount_type === "PHAN_TRAM" || p.discount_type === "SO_TIEN")
+    && (p.scope === "ALL" || p.scope === "CATEGORY" || p.scope === "PRODUCT");
+}
+
 export function validateProduct(value: unknown): ApiProduct {
   const product = value as ApiProduct;
   if (!product || typeof product.id !== "string" || typeof product.sku !== "string"
@@ -39,7 +53,8 @@ export function validateProduct(value: unknown): ApiProduct {
     || !(product.description === null || typeof product.description === "string")
     || typeof product.unit !== "string" || !Number.isInteger(product.warranty_months) || product.warranty_months < 0
     || !Array.isArray(product.images) || !product.images.every(image => image && typeof image.url === "string" && typeof image.alt === "string")
-    || !Array.isArray(product.specifications) || !product.specifications.every(spec => spec && typeof spec.label === "string" && typeof spec.value === "string")) {
+    || !Array.isArray(product.specifications) || !product.specifications.every(spec => spec && typeof spec.label === "string" && typeof spec.value === "string")
+    || !validPromotion(product.promotion)) {
     throw new CatalogApiError("Dữ liệu sản phẩm không hợp lệ. Vui lòng thử lại.", 502);
   }
   return product;

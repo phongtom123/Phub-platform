@@ -1,5 +1,12 @@
 # Logic mua hàng khách hàng và bàn giao cho AI
 
+**Cập nhật 03/12/2026 — hiển thị giá sau khuyến mãi trên giao diện sản phẩm & tự động gợi ý mã tốt nhất:**
+- API công khai `GET /api/catalog/products` và `GET /api/catalog/products/{id}` giữ `price` là giá niêm yết gốc (`SAN_PHAM.gia_ban_hien_tai`) và bổ sung trường tùy chọn `promotion` (`discounted_price`, `discount_amount`, `discount_percent`, `voucher_code`, `promotion_id`, `promotion_name`, `discount_type`, `scope`).
+- Backend tính ưu đãi công khai tốt nhất (`doi_tuong_ap_dung='TAT_CA'`, `CHUONG_TRINH_KHUYEN_MAI` và `VOUCHER` đều `HOAT_DONG`, trong hạn theo `CHECKOUT_PROMOTION_TIMEZONE`, chưa hết `gioi_han_tong_luot` gồm cả `DA_AP_DUNG` và `DA_HUY`, `price >= gia_tri_don_toi_thieu`, khớp phạm vi SKU/loại/toàn đơn). Không cộng dồn mã và không lộ quy tắc `HANG_KHACH`/`CA_NHAN` qua API công khai. Bộ lọc giá, sắp xếp giá, tìm kiếm nâng cao `giá>=/<=` và facets so sánh theo giá hiệu lực khi có khuyến mãi công khai hoạt động.
+- Trên giao diện khách hàng (`Price`, `ProductCard`, `ProductListCard`, `CatalogPreview`, `HomeDialog`, `SearchInput`, `ProductDetailActions`), sản phẩm có khuyến mãi hiển thị **giá sau giảm màu đỏ đậm** ở trên, **giá gốc gạch ngang màu xám và `-X%` màu đỏ** ở dòng dưới (tối thiểu `-1%`, không hiện `-0%`); trang chi tiết hiển thị thêm tên chương trình/mã ưu đãi.
+- Khách đã đăng nhập tự động hợp nhất danh sách `GET /api/customer/vouchers` (tải 1 lần theo phiên ở các trang sản phẩm/giỏ/checkout, giữ nguyên việc không forward cookie qua `/api/catalog/*`) để hiển thị ưu đãi `HANG_KHACH`/`CA_NHAN` của riêng họ và ẩn mã đã hết lượt cá nhân (`CUSTOMER_LIMIT_REACHED`).
+- Tại `/cart` và `/checkout`, nếu khách đã đăng nhập chưa tự chọn/bỏ mã thủ công, hệ thống tự động chọn sẵn mã hợp lệ giảm nhiều nhất (xác nhận qua `POST /api/customer/checkout/quote`); khách vẫn bấm **Bỏ mã** hoặc chọn mã khác tự do trong `VoucherPicker`, và nếu mã tự chọn bị từ chối thì hệ thống tự lùi về mã hợp lệ kế tiếp/không mã thay vì khóa nút đặt hàng. Transaction tạo đơn, phân bổ `CT_DON_HANG.giam_gia_voucher`, thuế VAT 10%, idempotency và quyền sở hữu giữ nguyên; không cần migration DB mới.
+
 **Cập nhật 23/11/2026 — kỳ xét chi tiêu theo lịch:** đối tượng hạng khách hỗ trợ
 chọn quý/năm, một tháng cụ thể, ngày/khoảng ngày hoặc khung giờ lặp mỗi ngày
 trong khoảng ngày. Tính theo thời điểm hoàn thành đơn và giờ Việt Nam; đầu kỳ
