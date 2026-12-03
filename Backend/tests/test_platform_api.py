@@ -32,6 +32,11 @@ def platform_client(monkeypatch):
             return state["handler"](request)
         if state["error"]:
             return httpx.Response(400, json=state["error"])
+        if request.url.path.endswith('/CT_PHIEU_NHAP') and request.url.params.get('ma_phieu_nhap', '').startswith('in.'):
+            lines = state.get('receipt_lines', [])
+            start = int(request.url.params.get('offset', '0'))
+            batch = lines[start:start + int(request.url.params.get('limit', '500'))]
+            return httpx.Response(200, json=batch, headers={'content-range': f'{start}-{start + len(batch) - 1}/{len(lines)}'})
         return httpx.Response(200 if request.method == "GET" else 201, json=state["rows"], headers={"content-range": f"0-0/{state['total']}"})
     with httpx.Client(transport=httpx.MockTransport(handle)) as transport:
         db = SyncPostgrestClient("https://fake.test/rest/v1", http_client=transport)
@@ -182,6 +187,77 @@ def test_staff_order_list_carries_products_total_and_names_in_one_read(platform_
         "DH2": {"total": None, "items": [], "customer_id": None, "customer_name": None, "employee_id": None, "employee_name": "Trần Bình"},
     }
     assert all(not key.startswith("summary_") for row in body["data"] for key in row)
+
+
+def test_receipt_list_totals_are_batched_and_preserve_pagination(platform_client):
+    client, state, requests = platform_client
+    state["rows"] = [
+        {"ma_phieu_nhap": 1}, {"ma_phieu_nhap": 2}, {"ma_phieu_nhap": 3},
+    ]
+    state['receipt_lines'] = [
+        {'ma_phieu_nhap': 1, 'sku': 'A', 'so_luong_nhap': 3, 'gia_nhap': '100.25'},
+        {'ma_phieu_nhap': 1, 'sku': 'B', 'so_luong_nhap': 2, 'gia_nhap': '0.10'},
+        {'ma_phieu_nhap': 3, 'sku': 'A', 'so_luong_nhap': 1000000, 'gia_nhap': '9999999999999999.99'},
+    ]
+    state["total"] = 25
+    response = client.get("/api/data/receipts", params={"page": 2, "page_size": 10, "filters": json.dumps({"trang_thai": "NHAP"})})
+    assert response.status_code == 200
+    assert response.json()["receipt_totals"] == {"1": "300.95", "2": "0.00", "3": "9999999999999999990000.00"}
+    assert response.json()["total"] == 25
+    assert all("receipt_total_lines" not in row for row in response.json()["data"])
+    assert len(requests) == 2
+    query = requests[0].url.params
+    assert requests[1].url.params['ma_phieu_nhap'] == 'in.(1,2,3)'
+    assert query["trang_thai"] == "eq.NHAP" and query["offset"] == "10" and query["limit"] == "10"
+
+
+@pytest.mark.parametrize("lines", [None, [None], [{"so_luong_nhap": 0, "gia_nhap": "10.00"}],
+    [{"so_luong_nhap": True, "gia_nhap": "10.00"}], [{"so_luong_nhap": 1, "gia_nhap": "NaN"}],
+    [{"so_luong_nhap": 1, "gia_nhap": "-10.00"}], [{"so_luong_nhap": 1, "gia_nhap": None}]])
+def test_receipt_total_is_unknown_for_invalid_lines(platform_client, lines):
+    client, state, _ = platform_client
+    state["rows"] = [{"ma_phieu_nhap": 1}]
+    state['receipt_lines'] = [dict(ma_phieu_nhap=1, sku=str(index), **line) if isinstance(line, dict) else None
+                              for index, line in enumerate(lines if lines is not None else [None])]
+    response = client.get("/api/data/receipts")
+    assert response.status_code == 409
+
+
+def test_receipt_totals_are_list_only_and_customers_cannot_read_receipts(platform_client):
+    client, state, requests = platform_client
+    state["rows"] = [{"ma_phieu_nhap": 1}]
+    response = client.get('/api/data/receipts?key=[1]')
+    assert "receipt_totals" not in response.json()
+    assert "receipt_total_lines" not in requests[-1].url.params["select"]
+    for actor in [CUSTOMER, ADMIN]:
+        state["actor"] = actor
+        requests.clear()
+        assert client.get('/api/data/receipts').status_code == 403
+        assert not requests
+
+
+def test_staff_voucher_uses_include_code_without_exposing_embedded_rule(platform_client):
+    client, state, requests = platform_client
+    state["rows"] = [{"ma_su_dung": 1, "ma_donhang": "DH1", "ma_voucher": 7, "so_tien_giam": "100000.00",
+        "voucher_ref": {"ma_code": "SAVE100K", "private": "do-not-expose"}}]
+    state["total"] = 1
+    response = client.get('/api/data/voucher-uses?order_id=DH1')
+    assert response.status_code == 200
+    assert response.json()["order_id"] == "DH1"
+    assert response.json()["data"] == [{"ma_su_dung": 1, "ma_donhang": "DH1", "ma_voucher": 7, "so_tien_giam": "100000.00", "ma_code": "SAVE100K"}]
+    assert len(requests) == 1 and requests[0].url.params["ma_donhang"] == "eq.DH1"
+    assert "voucher_ref:VOUCHER(ma_code)" in requests[0].url.params["select"]
+
+
+def test_customer_voucher_history_does_not_join_voucher_rules(platform_client):
+    client, state, requests = platform_client
+    state["actor"] = CUSTOMER
+    state["rows"] = [{"ma_su_dung": 1, "ma_donhang": "DH1", "ma_voucher": 7}]
+    response = client.get('/api/data/voucher-uses?order_id=DH1')
+    assert response.status_code == 200
+    assert "voucher_ref" not in requests[0].url.params["select"]
+    assert requests[0].url.params["scope.ma_kh"] == "eq.KH3"
+    assert "ma_code" not in response.json()["data"][0]
 
 
 def test_order_summary_is_list_only_and_not_for_customers(platform_client):
@@ -381,13 +457,15 @@ def test_admin_can_read_every_table(platform_client, name):
     client, state, requests = platform_client
     state["actor"] = ADMIN if name in {"accounts", "employees"} else WAREHOUSE
     expected = {"example": "value", **({"ma_kh": "KH1"} if name == "customers" else {})}
+    if name == "receipts":
+        expected["ma_phieu_nhap"] = 1
     state["rows"] = [{**expected, "mat_khau": "must-not-leak", "scope": {}}]
     response = client.get(f"/api/data/{name}")
     assert response.status_code == 200
     assert response.json()["data"] == [expected]
-    assert requests[-1].url.path.endswith("/" + RESOURCES[name].table)
-    assert "*" not in requests[-1].url.params["select"]
-    assert "mat_khau" not in requests[-1].url.params["select"]
+    main_read = next(request for request in requests if request.url.path.endswith("/" + RESOURCES[name].table))
+    assert "*" not in main_read.url.params["select"]
+    assert "mat_khau" not in main_read.url.params["select"]
 
 
 @pytest.mark.parametrize("resource,ordering", [

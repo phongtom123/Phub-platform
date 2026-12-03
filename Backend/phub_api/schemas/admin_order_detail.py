@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class OrderFinancialSummary(BaseModel):
@@ -33,6 +33,6 @@ class AdminOrderDetail(BaseModel):
     lines: list[dict[str, Any]]
     invoice: dict[str, Any] | None
     payments: list[dict[str, Any]]
-    voucher_uses: list[dict[str, Any]]
+    voucher_uses: list[dict[str, Any]] = Field(description="Lượt voucher của đơn, gồm ma_code (chuỗi hoặc null nếu mã không còn tra cứu được).")
     history: list[OrderHistoryEvent]
     financial: OrderFinancialSummary

@@ -2,13 +2,14 @@ import Link from "next/link";
 import { useState } from "react";
 import { InvoiceItems } from "../operations/invoice-items";
 import { InvoicePrint } from "../operations/invoice-print";
+import { InvoiceVouchers } from "./invoice-vouchers";
 import { ArrowUpRight, CalendarDays, CreditCard, FileText, ReceiptText, ShoppingBag, UserRound, Wallet } from "lucide-react";
 import { dataHref } from "../../lib/data-navigation";
 import type { DataColumn, DataRow } from "../../lib/inline-table-data";
 import { useAdminAuth } from "../../components/admin/auth-provider";
 import styles from "./invoice-detail.module.css";
 
-type Props = { row: DataRow; columns: DataColumn[]; label: (field: string) => string };
+type Props = { row: DataRow; columns: DataColumn[]; label: (field: string) => string; orderLines?: DataRow[]; embedded?: boolean; hideHeader?: boolean };
 const dateFormatter = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric",
   hour: "2-digit", minute: "2-digit", hourCycle: "h23",
@@ -36,17 +37,18 @@ function invoiceDate(value: DataRow[string]) {
   return Number.isFinite(date.getTime()) ? dateFormatter.format(date) : "Thời gian không hợp lệ";
 }
 
-export function InvoiceDetail({ row, columns, label }: Props) {
+export function InvoiceDetail({ row, columns, label, orderLines, embedded = false, hideHeader = false }: Props) {
   const { portal } = useAdminAuth();
   const [itemsReady, setItemsReady] = useState(false);
+  const [vouchersReady, setVouchersReady] = useState(false);
   const orderId = typeof row.ma_donhang === "string" && row.ma_donhang ? row.ma_donhang : null;
   const orderHref = orderId ? dataHref("orders", { key: JSON.stringify([orderId]) }) : null;
   const hasPaymentDeadline = columns.some(column => column.name === "han_thanh_toan");
   const extraColumns = columns.filter(column => !handledFields.has(column.name));
 
-  return <div className={`invoice-detail ${styles.detail}`}>
-    <InvoicePrint orderId={orderId} ready={itemsReady} />
-    <header className={styles.header}>
+  return <div className={`invoice-detail ${styles.detail}${embedded ? ` ${styles.embedded}` : ""}`}>
+    <InvoicePrint orderId={orderId} ready={itemsReady && (portal !== "staff" || vouchersReady)} />
+    <header className={`${styles.header}${hideHeader ? ` ${styles.movedHeader}` : ""}`}>
       <div className={styles.titleGroup}>
         <span className={styles.invoiceIcon}><ReceiptText size={26} aria-hidden="true" /></span>
         <div className={`live-field ${styles.title}`}><p>Chi tiết hóa đơn</p><h1>{text(row.ma_hoadon)}</h1></div>
@@ -103,7 +105,8 @@ export function InvoiceDetail({ row, columns, label }: Props) {
       </section>
     </div>
 
-    {orderId && <InvoiceItems orderId={orderId} onReady={setItemsReady} />}
+    {orderId && <InvoiceItems orderId={orderId} onReady={setItemsReady} prefetchedRows={orderLines} />}
+    {orderId && portal === "staff" && <InvoiceVouchers orderId={orderId} onReady={setVouchersReady} />}
     {extraColumns.length > 0 && <section className={styles.card} aria-labelledby="invoice-extra-title">
       <h2 id="invoice-extra-title"><FileText size={20} aria-hidden="true" />Thông tin bổ sung</h2>
       <dl className={styles.fields}>{extraColumns.map(column => <div key={column.name} className={`live-field ${styles.field}`}>
@@ -111,7 +114,7 @@ export function InvoiceDetail({ row, columns, label }: Props) {
       </div>)}</dl>
     </section>}
 
-    {orderId && orderHref && <section aria-labelledby="invoice-related-title">
+    {!embedded && orderId && orderHref && <section aria-labelledby="invoice-related-title">
       <div className={styles.relatedHeading}><h2 id="invoice-related-title">Hồ sơ liên quan</h2><p>Tra cứu đơn hàng và các giao dịch thanh toán</p></div>
       <nav className={styles.related} aria-label="Thông tin đơn hàng">
         <Link className={styles.relatedLink} href={orderHref} aria-label={`Đơn hàng ${orderId}`}>

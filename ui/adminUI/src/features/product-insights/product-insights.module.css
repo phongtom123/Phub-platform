@@ -1258,6 +1258,10 @@ th.truncate {
 }
 
 .pairHeading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
   margin-bottom: 10px;
 }
 
@@ -1324,6 +1328,46 @@ th.truncate {
   background: #f6faf3;
   font-weight: 800;
   color: #1f2a1c;
+}
+
+.tableActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tableActionButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 5px 10px;
+  border: 1px solid #d9e1d5;
+  border-radius: 7px;
+  background: #fff;
+  color: #34452e;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tableActionButton:hover:not(:disabled) {
+  border-color: #9ab18f;
+  background: #f6faf3;
+}
+
+.tableActionButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.tablePrintArea {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
 }
 
 .rowDisabled td {
@@ -1427,6 +1471,67 @@ th.truncate {
   color: #118a00;
 }
 
+.productChipRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.productChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 1px solid #e1e8de;
+  border-radius: 999px;
+  background: #fff;
+  color: #3f4f39;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.productChip:hover,
+.productChipActive {
+  border-color: #9ad88c;
+  background: #f2fbf0;
+  color: #118a00;
+}
+
+.productChipPinned {
+  border-color: #14a800;
+  background: #e9f7e4;
+  color: #118a00;
+}
+
+.quarterResetChip {
+  margin-left: auto;
+  border-color: #14a800;
+  background: #eef8eb;
+  color: #118a00;
+}
+
+.productColorDot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.quarterAxisLabel {
+  cursor: pointer;
+  font-weight: 700;
+  fill: #354332;
+}
+
+.quarterAxisLabel:hover {
+  fill: #14a800;
+}
+
 .hbarLabelBtn {
   padding: 0;
   border: 0;
@@ -1456,8 +1561,8 @@ th.truncate {
 
 .quarterTable th,
 .quarterTable td {
-  padding: 8px 8px;
-  font-size: 12.5px;
+  padding: 8px 6px;
+  font-size: 12px;
   vertical-align: middle;
   box-sizing: border-box;
 }
@@ -1582,8 +1687,8 @@ th.truncate {
 .thButton {
   display: inline-flex;
   align-items: center;
-  padding: 2px 6px;
-  margin-right: -6px;
+  padding: 2px 5px;
+  margin-right: -5px;
   border: 1px solid transparent;
   border-radius: 6px;
   background: none;

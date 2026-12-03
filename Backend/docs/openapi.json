@@ -438,6 +438,7 @@
             "type": "array"
           },
           "voucher_uses": {
+            "description": "Lượt voucher của đơn, gồm ma_code (chuỗi hoặc null nếu mã không còn tra cứu được).",
             "items": {
               "additionalProperties": true,
               "type": "object"
@@ -8106,6 +8107,14 @@
             "minimum": 1,
             "type": "integer"
           },
+          "receipt_totals": {
+            "additionalProperties": {
+              "pattern": "^\\d+\\.\\d{2}$",
+              "type": "string"
+            },
+            "description": "Tổng số lượng × giá nhập theo mã phiếu trên trang; tiền decimal dạng chuỗi.",
+            "type": "object"
+          },
           "total": {
             "minimum": 0,
             "type": "integer"
@@ -11772,6 +11781,13 @@
           "trang_thai": "DA_AP_DUNG"
         },
         "properties": {
+          "ma_code": {
+            "description": "Mã giảm giá tra cứu theo ma_voucher; chỉ trả cho nhân viên. Null nếu không còn tìm được mã.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "ma_donhang": {
             "description": "ma_donhang",
             "type": "string"

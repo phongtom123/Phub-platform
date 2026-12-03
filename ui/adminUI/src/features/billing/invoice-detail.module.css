@@ -1,4 +1,8 @@
 .detail { display: grid; gap: 24px; min-width: 0; color: #202820; line-height: 1.6; }
+.embedded { grid-template-columns: minmax(0, 1fr); }
+.embedded > * { min-width: 0; }
+.detail .header.movedHeader { display: none; }
+@media print { .detail .header.movedHeader { display: flex; } }
 .detail .header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px; padding-bottom: 24px; border-bottom: 1px solid #e3e8e1; }
 .titleGroup { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .invoiceIcon { display: grid; place-items: center; flex-shrink: 0; width: 56px; height: 56px; border: 1px solid #dcedd5; border-radius: 16px; background: #edf7e8; color: #318316; }
@@ -57,4 +61,10 @@
   .issued { margin-left: 2px; }
   .issued > div { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
   .detail .relatedLink { padding: 18px; }
+}
+@container order-pane (max-width: 800px) {
+  .embedded .grid, .embedded .fields { grid-template-columns: minmax(0, 1fr); }
+  .embedded .header { align-items: flex-start; flex-direction: column; }
+  .embedded .card { padding: 16px; }
+  .embedded .title h1 { font-size: 22px; }
 }

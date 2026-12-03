@@ -32,6 +32,8 @@
 /* Two columns: money and invoice on the left, people and history on the right. */
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 270px; align-items: start; gap: 14px; }
 .mainColumn, .sideColumn { display: grid; gap: 16px; min-width: 0; }
+.stackedLayout { grid-template-columns: minmax(0, 1fr); }
+.stackedLayout > .sideColumn { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 .card { min-width: 0; padding: 16px 18px; background: #fff; border: 1px solid #e1e7dc; border-radius: 12px; box-shadow: 0 2px 4px #26321d03; }
 .detail .cardTitle { gap: 8px; margin: 0 0 10px; font-size: 16px; font-weight: 700; }
 .cardTitle svg { color: #6c7c62; flex-shrink: 0; }
@@ -49,6 +51,12 @@
 .sectionHeading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .sectionHeading h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 17px; }
 .sectionHeading h2 svg { color: #607b52; flex-shrink: 0; }
+.sectionHeading > div:first-child { min-width: 0; flex: 1 1 260px; }
+.sectionHeading h2 { flex-wrap: wrap; }
+.invoiceCode { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+@media screen {
+  :global([data-order-detail-panel]) .invoiceCode { display: none; }
+}
 .sectionHeading p { margin: 2px 0 0; color: #737e70; font-size: 13px; }
 .sectionActions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sectionActions button, .sectionActions a { min-height: 34px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 6px 10px; border: 1px solid #cbd8c7; border-radius: 8px; background: #fff; color: #295d27; cursor: pointer; font: inherit; font-size: 13px; font-weight: 650; text-decoration: none; }
@@ -70,7 +78,7 @@
 
 .invoiceCard { background: linear-gradient(180deg, #fbfef9, #fff 120px); }
 /* Buyer and address on one line, label beside value. */
-.invoiceMeta { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 0; padding: 8px 12px; border: 1px solid #e5eae2; border-radius: 8px; background: #fff; }
+.invoiceMeta { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 14px 0 0; padding: 8px 12px; border: 1px solid #e5eae2; border-radius: 8px; background: #fff; }
 .invoiceMeta > div { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .invoiceMeta dt { color: #747f70; font-size: 12px; }
 .invoiceMeta dt { flex-shrink: 0; font-size: 13px; }
@@ -79,6 +87,7 @@
 .voucherList { display: grid; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
 .voucherList li { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border: 1px solid #f0dcb0; border-radius: 8px; background: #fff8e8; color: #7a5612; font-size: 13px; }
 .voucherList li span { flex: 1; min-width: 0; }
+.voucherList li span { overflow-wrap: anywhere; }
 .voucherList li strong { font-variant-numeric: tabular-nums; }
 .voucherList .voucherCancelled { border-color: #e3e6e1; background: #f6f7f5; color: #7d8578; text-decoration: line-through; }
 
@@ -128,7 +137,11 @@
   .layout { grid-template-columns: minmax(0, 1fr); }
   .related { grid-template-columns: minmax(0, 1fr); }
 }
+@container order-pane (max-width: 640px) {
+  .stackedLayout > .sideColumn { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 560px) {
+  .stackedLayout > .sideColumn { grid-template-columns: minmax(0, 1fr); }
   .card { padding: 14px; }
   .detail .header { gap: 16px; padding-bottom: 16px; }
   .orderIcon { width: 48px; height: 48px; border-radius: 12px; }

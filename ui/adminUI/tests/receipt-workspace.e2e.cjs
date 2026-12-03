@@ -28,7 +28,7 @@ const snapshot = id => ({receipt:{...rows[id-1],supplier_name:'Nhà cung cấp t
       if(url.pathname.endsWith('/data/resources')) return reply(resources);
       if(url.pathname.endsWith('/data/receipts')) {
         const q=url.searchParams.get('q');
-        return reply({data:q==='empty'?[]:rows,total:q==='empty'?0:rows.length,page:1,page_size:20,filters:{}});
+        return reply({data:q==='empty'?[]:rows,total:q==='empty'?0:rows.length,page:1,page_size:20,filters:{},receipt_totals:{'1':'300.95','2':'300.95'}});
       }
       if(url.pathname.endsWith('/data/receipt-lines')) {
         const filters=JSON.parse(url.searchParams.get('filters'));
@@ -55,6 +55,8 @@ const snapshot = id => ({receipt:{...rows[id-1],supplier_name:'Nhà cung cấp t
     await page.goto(`${base}/data/receipts`);
     await panel.getByRole('heading',{name:'PN-TEST-1',exact:true}).waitFor();
     await panel.getByText('Sản phẩm phiếu 1',{exact:true}).waitFor();
+    assert.equal(await list.getByRole('columnheader',{name:'Tổng tiền',exact:true}).count(),1);
+    assert.match(await list.locator('tbody tr').filter({hasText:'PN-TEST-2'}).innerText(),/300,95/,'Unselected receipts have totals without loading their detail');
     assert.match(await panel.getByLabel('Tổng thành tiền nhập hàng',{exact:true}).innerText(),/300,95/);
     assert.equal(await panel.getByText('Giá bán theo phiếu nhập',{exact:true}).count(),0);
     await page.getByRole('link',{name:'Nhập hàng',exact:true}).first().waitFor();
@@ -89,6 +91,7 @@ const snapshot = id => ({receipt:{...rows[id-1],supplier_name:'Nhà cung cấp t
     await page.setViewportSize({width:390,height:844});
     await panel.getByRole('heading',{name:'PN-TEST-2',exact:true}).waitFor();
     assert.equal(await width.isVisible(),false);
+    await page.waitForFunction(()=>document.documentElement.scrollWidth<=innerWidth+1,{},{timeout:3000});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Mobile page must not overflow');
     assert.deepEqual(errors,[]); assert.deepEqual(unexpected,[]);
     console.log('PASS: first selection, receipt totals, resizing, error/retry, inline confirmation, deep links and mobile layout. No database writes.');

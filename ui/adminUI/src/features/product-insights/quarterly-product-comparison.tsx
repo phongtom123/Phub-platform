@@ -18,6 +18,18 @@ import {
 export type QuarterNumber = 1 | 2 | 3 | 4;
 export const QUARTERS: QuarterNumber[] = [1, 2, 3, 4];
 export const QUARTER_COLORS: Record<QuarterNumber, string> = { 1: "#3b82f6", 2: "#10b981", 3: "#f59e0b", 4: "#8b5cf6" };
+export const PRODUCT_COLORS = [
+  "#14a800",
+  "#2563eb",
+  "#f59e0b",
+  "#8b5cf6",
+  "#ec4899",
+  "#06b6d4",
+  "#f97316",
+  "#10b981",
+  "#6366f1",
+  "#64748b",
+] as const;
 
 export type QuarterCell = { quantity: number; revenue: number };
 export type ProductQuarterRow = { product: ProductSalesItem; cells: QuarterCell[]; total: QuarterCell; loaded: boolean };
@@ -82,9 +94,11 @@ function niceStep(raw: number, integer: boolean) {
 }
 
 /**
- * Vertical bar chart view of the top-10 products × 4 quarters table.
- * - Hover a column to preview its quarterly figures immediately (when nothing is pinned).
- * - Click a column to pin it and highlight that product in the table beside it.
+ * Grouped vertical bar chart: 4 quarter clusters (Quý 1–Quý 4),
+ * each containing up to 10 sub-bars for the top-10 products (#1–#10).
+ * - Hover any sub-bar (or #1–#10 chip) to preview a floating tooltip and trace that product across all 4 quarters.
+ * - Click any sub-bar (or #1–#10 chip) to pin it, highlight its table row, and reveal the detail panel below.
+ * - Click a quarter label (Quý 1–Quý 4) to zoom into that quarter's 10 bars (click again to return to 4 quarters).
  */
 export function ProductQuarterChart({ rows, metric, selected, year, loading, pinnedSku, onPinSku, onSelect }: {
   rows: ProductQuarterRow[];
@@ -94,16 +108,17 @@ export function ProductQuarterChart({ rows, metric, selected, year, loading, pin
   loading: boolean;
   pinnedSku: string | null;
   onPinSku: (sku: string | null) => void;
-  onSelect: (quarter: QuarterNumber) => void;
+  onSelect: (quarter: QuarterNumber | null) => void;
 }) {
-  const [hovered, setHovered] = useState<number | null>(null);
+  const [hoveredBar, setHoveredBar] = useState<{ quarter: QuarterNumber; productIndex: number; x: number } | null>(null);
+  const [hoveredChip, setHoveredChip] = useState<number | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(520);
 
   useEffect(() => {
     const element = wrap.current;
     if (!element || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.max(280, Math.round(entry.contentRect.width))));
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.max(300, Math.round(entry.contentRect.width))));
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
@@ -114,36 +129,65 @@ export function ProductQuarterChart({ rows, metric, selected, year, loading, pin
   const tick = (amount: number) => (metric === "quantity" ? formatNumber(amount) : compactVND(amount));
   const valueLabel = (amount: number) => (metric === "quantity" ? formatNumber(amount) : compactVND(Math.round(amount / 1e5) * 1e5));
   const fullText = (amount: number) => (metric === "quantity" ? `${formatNumber(amount)} SP` : formatVND(amount));
+  const productColor = (index: number) => PRODUCT_COLORS[index % PRODUCT_COLORS.length];
 
-  const totals = rows.map(row => (selected ? value(row.cells[selected - 1]) : value(row.total)));
-  const max = Math.max(0, ...totals);
+  const visibleQuarters: QuarterNumber[] = selected ? [selected] : QUARTERS;
+  const isZoomed = visibleQuarters.length === 1;
+
+  const allValues = visibleQuarters.flatMap(q => rows.map(row => value(row.cells[q - 1])));
+  const max = Math.max(0, ...allValues);
   const step = niceStep(max / 4, metric === "quantity");
   const top = Math.max(step, Math.ceil(max / step) * step);
   const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, index) => index * step);
 
-  const height = 276, left = 60, right = 12, upper = 26, bottom = 236;
+  const height = isZoomed ? 286 : 276;
+  const left = 54, right = 10, upper = 24, bottom = isZoomed ? 232 : 236;
   const plotHeight = bottom - upper;
-  const slot = (width - left - right) / rows.length;
-  const barWidth = Math.max(12, Math.min(36, slot * 0.62));
   const y = (amount: number) => bottom - (amount / top) * plotHeight;
+
+  const slot = (width - left - right) / visibleQuarters.length;
+  const clusterMargin = isZoomed ? Math.max(10, slot * 0.04) : Math.max(5, slot * 0.06);
+  const clusterOuterW = Math.max(24, slot - clusterMargin * 2);
+  const clusterPadX = isZoomed ? 10 : Math.max(3, Math.min(6, clusterOuterW * 0.06));
+  const innerW = Math.max(16, clusterOuterW - clusterPadX * 2);
+  const count = rows.length;
+  const barGap = isZoomed ? Math.max(4, Math.min(10, innerW * 0.02)) : width < 420 ? 1 : 2;
+  const barWidth = Math.max(3.5, Math.min(isZoomed ? 36 : 16, (innerW - barGap * Math.max(0, count - 1)) / Math.max(1, count)));
+  const barsSpan = barWidth * count + barGap * Math.max(0, count - 1);
 
   const pinnedIndex = pinnedSku ? rows.findIndex(r => r.product.sku === pinnedSku) : -1;
   const isPinned = pinnedIndex >= 0;
   const pinnedRow = isPinned ? rows[pinnedIndex] : null;
-  const hoveredRow = hovered !== null && hovered < rows.length ? rows[hovered] : null;
-  const hasFocus = hovered !== null || isPinned;
-  const hoveredCentre = hovered === null ? 0 : left + slot * hovered + slot / 2;
-  const tooltipPct = Math.max(0, Math.min(100, (hoveredCentre / width) * 100));
+  const activeProductIdx = hoveredBar?.productIndex ?? hoveredChip ?? (isPinned ? pinnedIndex : null);
+
+  const tooltipRow = hoveredBar
+    ? rows[hoveredBar.productIndex] ?? null
+    : hoveredChip !== null
+    ? rows[hoveredChip] ?? null
+    : null;
+  const tooltipProductIdx = hoveredBar?.productIndex ?? hoveredChip;
+  const tooltipPct = hoveredBar ? Math.max(0, Math.min(100, (hoveredBar.x / width) * 100)) : 50;
 
   const togglePin = (sku: string) => {
     const next = pinnedSku === sku ? null : sku;
     onPinSku(next);
-    if (next !== null) setHovered(null);
+    if (next !== null) {
+      setHoveredBar(null);
+      setHoveredChip(null);
+    }
   };
 
   return (
     <>
-      <div className={styles.groupedLegend} role="group" aria-label="Chọn quý trên biểu đồ">
+      <div className={styles.groupedLegend} role="group" aria-label="Chọn cả năm hoặc quý trên biểu đồ">
+        <button
+          type="button"
+          aria-pressed={selected === null}
+          className={`${styles.groupedLegendItem} ${styles.quarterLegendBtn} ${selected === null ? styles.quarterLegendActive : ""}`}
+          onClick={() => onSelect(null)}
+        >
+          Cả năm
+        </button>
         {QUARTERS.map(q => {
           const started = quarterStarted(year, q);
           const isSelected = selected === q;
@@ -154,11 +198,33 @@ export function ProductQuarterChart({ rows, metric, selected, year, loading, pin
               disabled={!started}
               aria-pressed={isSelected}
               className={`${styles.groupedLegendItem} ${styles.quarterLegendBtn} ${isSelected ? styles.quarterLegendActive : ""}`}
-              style={selected && !isSelected ? { opacity: 0.45 } : undefined}
-              title={started ? `Nhấn để lọc Quý ${q}/${year}` : `Quý ${q}/${year} chưa bắt đầu`}
-              onClick={() => onSelect(q)}
+              style={selected !== null && !isSelected ? { opacity: 0.55 } : undefined}
+              title={started ? `Chỉ xem Quý ${q}/${year} trên biểu đồ mục 1` : `Quý ${q}/${year} chưa bắt đầu`}
+              onClick={() => onSelect(isSelected ? null : q)}
             >
-              <span className={styles.groupedLegendDot} style={{ backgroundColor: QUARTER_COLORS[q] }} /> Quý {q}
+              Quý {q}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className={styles.productChipRow} role="group" aria-label="Chú thích màu top 10 sản phẩm">
+        {rows.map((row, idx) => {
+          const isChipPinned = isPinned && pinnedIndex === idx;
+          const isChipActive = activeProductIdx === idx;
+          return (
+            <button
+              key={row.product.sku}
+              type="button"
+              aria-pressed={isChipPinned}
+              className={`${styles.productChip} ${isChipActive ? styles.productChipActive : ""} ${isChipPinned ? styles.productChipPinned : ""}`}
+              title={`#${idx + 1} · ${row.product.name} (${row.product.sku})`}
+              onMouseEnter={() => setHoveredChip(idx)}
+              onMouseLeave={() => setHoveredChip(null)}
+              onClick={() => togglePin(row.product.sku)}
+            >
+              <span className={styles.productColorDot} style={{ backgroundColor: productColor(idx) }} />
+              <span>#{idx + 1}</span>
             </button>
           );
         })}
@@ -169,8 +235,8 @@ export function ProductQuarterChart({ rows, metric, selected, year, loading, pin
           className={styles.chartSvg}
           viewBox={`0 0 ${width} ${height}`}
           role="img"
-          aria-label={`Biểu đồ cột dọc top ${rows.length} sản phẩm ${selected ? `Quý ${selected}/${year}` : `năm ${year}`}`}
-          onMouseLeave={() => setHovered(null)}
+          aria-label={`Biểu đồ cột dọc 4 quý và top ${rows.length} sản phẩm năm ${year}`}
+          onMouseLeave={() => setHoveredBar(null)}
         >
           {ticks.map(val => (
             <g key={val}>
@@ -179,89 +245,136 @@ export function ProductQuarterChart({ rows, metric, selected, year, loading, pin
             </g>
           ))}
 
-          {rows.map((row, index) => {
-            const x = left + slot * index + (slot - barWidth) / 2;
-            const colTotal = totals[index];
-            const colIsPinned = isPinned && pinnedIndex === index;
-            const isDimmed = hasFocus && hovered !== index && !colIsPinned;
-            const segments = selected
-              ? [{ q: selected, amount: colTotal }]
-              : QUARTERS.map((q, i) => ({ q, amount: value(row.cells[i]) })).filter(seg => seg.amount > 0);
-
-            let cursor = bottom;
-            const rects = segments.map((seg, segIdx) => {
-              const segH = seg.amount > 0 ? Math.max(2, (seg.amount / top) * plotHeight) : 0;
-              const segY = Math.max(upper, cursor - segH);
-              const actualH = Math.max(0, cursor - segY);
-              cursor = segY;
-              return { ...seg, y: segY, h: actualH, isTop: segIdx === segments.length - 1 };
-            });
-
-            const topY = rects.length > 0 ? rects[rects.length - 1].y : bottom;
+          {visibleQuarters.map((q, qIdx) => {
+            const slotLeft = left + slot * qIdx;
+            const slotCenter = slotLeft + slot / 2;
+            const clusterX = slotLeft + clusterMargin;
+            const barsStartX = slotCenter - barsSpan / 2;
+            const started = quarterStarted(year, q);
+            const isSelectedQ = selected === q;
 
             return (
-              <g key={row.product.sku} opacity={isDimmed ? 0.4 : 1}>
-                {colIsPinned && (
-                  <rect
-                    x={x - 3}
-                    y={Math.max(upper, topY - 3)}
-                    width={barWidth + 6}
-                    height={Math.max(6, bottom - Math.max(upper, topY - 3) + 2)}
-                    rx={5}
-                    fill="rgb(20 168 0 / 10%)"
-                    stroke="#14a800"
-                    strokeWidth={1.5}
-                  />
-                )}
-                {!loading && rects.map(seg => {
-                  const r = seg.isTop ? Math.min(4, barWidth / 2, seg.h) : 0;
-                  if (seg.h <= 0) return null;
-                  const d = r > 0
-                    ? `M${x},${seg.y + seg.h} V${seg.y + r} Q${x},${seg.y} ${x + r},${seg.y} H${x + barWidth - r} Q${x + barWidth},${seg.y} ${x + barWidth},${seg.y + r} V${seg.y + seg.h} Z`
-                    : `M${x},${seg.y} H${x + barWidth} V${seg.y + seg.h} H${x} Z`;
-                  return <path key={seg.q} d={d} fill={QUARTER_COLORS[seg.q]} stroke="#fff" strokeWidth={rects.length > 1 ? 0.8 : 0} />;
+              <g key={q}>
+                {/* Subtle quarter column container */}
+                <rect
+                  x={clusterX}
+                  y={upper - 4}
+                  width={clusterOuterW}
+                  height={plotHeight + 6}
+                  rx={8}
+                  fill={isSelectedQ ? "rgb(20 168 0 / 5%)" : started ? "#f8faf7" : "#fafbf9"}
+                  stroke={isSelectedQ ? "#9ad88c" : "#eaefe4"}
+                  strokeWidth={1}
+                />
+
+                {/* 10 sub-bars for products #1..#10 inside this quarter */}
+                {!loading && rows.map((row, pIdx) => {
+                  const cell = row.cells[q - 1];
+                  const val = value(cell);
+                  const bx = barsStartX + pIdx * (barWidth + barGap);
+                  const barH = val > 0 ? Math.max(3, (val / top) * plotHeight) : 0;
+                  const by = bottom - barH;
+                  const r = Math.min(3, barWidth / 2, barH);
+                  const isThisBarHovered = hoveredBar?.quarter === q && hoveredBar.productIndex === pIdx;
+                  const isThisProductPinned = isPinned && pinnedIndex === pIdx;
+                  const isThisProductFocused = activeProductIdx === pIdx;
+                  const opacity = activeProductIdx === null ? 1 : isThisProductFocused ? 1 : 0.2;
+                  const color = productColor(pIdx);
+
+                  return (
+                    <g key={row.product.sku}>
+                      {(isThisBarHovered || isThisProductPinned) && (
+                        <rect
+                          x={bx - 1.5}
+                          y={upper}
+                          width={barWidth + 3}
+                          height={plotHeight}
+                          rx={3}
+                          fill={isThisProductPinned ? "rgb(20 168 0 / 10%)" : "rgb(20 168 0 / 7%)"}
+                        />
+                      )}
+                      {val > 0 ? (
+                        <path
+                          d={`M${bx},${bottom} V${by + r} Q${bx},${by} ${bx + r},${by} H${bx + barWidth - r} Q${bx + barWidth},${by} ${bx + barWidth},${by + r} V${bottom} Z`}
+                          fill={color}
+                          fillOpacity={opacity}
+                          stroke={isThisBarHovered || isThisProductPinned ? "#192616" : undefined}
+                          strokeWidth={isThisBarHovered || isThisProductPinned ? 1.2 : 0}
+                        />
+                      ) : (
+                        <rect
+                          x={bx}
+                          y={bottom - 2}
+                          width={barWidth}
+                          height={2}
+                          rx={1}
+                          fill={isThisProductFocused ? color : "#dde5da"}
+                          fillOpacity={isThisProductFocused ? 0.55 : opacity}
+                        />
+                      )}
+
+                      {isZoomed && val > 0 && valueLabel(val).length * 6.2 <= barWidth + barGap && (
+                        <text x={bx + barWidth / 2} y={Math.max(14, by - 5)} textAnchor="middle" className={styles.chartValue}>
+                          {valueLabel(val)}
+                        </text>
+                      )}
+
+                      {isZoomed && (
+                        <text
+                          x={bx + barWidth / 2}
+                          y={bottom + 16}
+                          textAnchor="middle"
+                          className={styles.chartTick}
+                          style={isThisProductPinned ? { fill: "#118a00", fontWeight: 800 } : undefined}
+                        >
+                          #{pIdx + 1}
+                        </text>
+                      )}
+
+                      <rect
+                        x={bx - barGap / 2}
+                        y={upper}
+                        width={barWidth + barGap}
+                        height={plotHeight + (isZoomed ? 22 : 4)}
+                        fill="transparent"
+                        tabIndex={0}
+                        style={{ cursor: "pointer" }}
+                        aria-label={`Quý ${q}/${year} · #${pIdx + 1} ${row.product.name}: ${fullText(val)}`}
+                        onMouseEnter={() => setHoveredBar({ quarter: q, productIndex: pIdx, x: bx + barWidth / 2 })}
+                        onFocus={() => setHoveredBar({ quarter: q, productIndex: pIdx, x: bx + barWidth / 2 })}
+                        onBlur={() => setHoveredBar(null)}
+                        onClick={() => togglePin(row.product.sku)}
+                        onKeyDown={event => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            togglePin(row.product.sku);
+                          } else if (event.key === "Escape") {
+                            onPinSku(null);
+                            setHoveredBar(null);
+                          }
+                        }}
+                      />
+                    </g>
+                  );
                 })}
 
-                {!loading && colTotal > 0 && valueLabel(colTotal).length * 6.4 <= slot - 2 && (
-                  <text x={x + barWidth / 2} y={Math.max(14, topY - 6)} textAnchor="middle" className={styles.chartValue}>
-                    {valueLabel(colTotal)}
-                  </text>
-                )}
-
-                <text x={left + slot * index + slot / 2} y={height - 16} textAnchor="middle" className={styles.chartTick}
-                  style={colIsPinned ? { fill: "#118a00", fontWeight: 800 } : undefined}>
-                  #{index + 1}
+                {/* Clickable Quarter X-axis label */}
+                <text
+                  x={slotCenter}
+                  y={height - 10}
+                  textAnchor="middle"
+                  className={`${styles.chartTick} ${started ? styles.quarterAxisLabel : ""}`}
+                  style={isSelectedQ ? { fill: "#118a00", fontWeight: 800 } : !started ? { fill: "#b0baa9" } : undefined}
+                  onClick={() => started && onSelect(q)}
+                >
+                  Quý {q}
                 </text>
-
-                <rect
-                  x={left + slot * index}
-                  y={upper}
-                  width={slot}
-                  height={plotHeight + 24}
-                  fill="transparent"
-                  tabIndex={0}
-                  style={{ cursor: "pointer" }}
-                  aria-label={`#${index + 1} ${row.product.name}: ${fullText(colTotal)}`}
-                  onMouseEnter={() => setHovered(index)}
-                  onFocus={() => setHovered(index)}
-                  onBlur={() => setHovered(null)}
-                  onClick={() => togglePin(row.product.sku)}
-                  onKeyDown={event => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      event.preventDefault();
-                      togglePin(row.product.sku);
-                    } else if (event.key === "Escape") {
-                      onPinSku(null);
-                      setHovered(null);
-                    }
-                  }}
-                />
               </g>
             );
           })}
         </svg>
 
-        {hovered !== null && hoveredRow && (
+        {tooltipRow && tooltipProductIdx !== null && (
           <div
             className={styles.chartTooltip}
             role="status"
@@ -270,33 +383,34 @@ export function ProductQuarterChart({ rows, metric, selected, year, loading, pin
               transform: `translateX(-${tooltipPct}%)`,
             }}
           >
-            <strong className={styles.tooltipTitle} title={`#${hovered + 1} · ${hoveredRow.product.name}`}>
-              #{hovered + 1} · {hoveredRow.product.name}
+            <strong className={styles.tooltipTitle} title={`#${tooltipProductIdx + 1} · ${tooltipRow.product.name}`}>
+              <i className={styles.legendDot} style={{ backgroundColor: productColor(tooltipProductIdx) }} />
+              #{tooltipProductIdx + 1} · {tooltipRow.product.name}
             </strong>
             {loading ? (
               <span>Đang tải số liệu quý…</span>
-            ) : selected ? (
+            ) : hoveredBar ? (
               <>
                 <span className={`${styles.tooltipRow} ${styles.tooltipRowActive}`}>
-                  <span><i className={styles.legendDot} style={{ backgroundColor: QUARTER_COLORS[selected] }} />Quý {selected}</span>
-                  <b>{formatNumber(hoveredRow.cells[selected - 1].quantity)} SP · {compactVND(hoveredRow.cells[selected - 1].revenue)}</b>
+                  <span>Quý {hoveredBar.quarter}/{year}</span>
+                  <b>{formatNumber(tooltipRow.cells[hoveredBar.quarter - 1].quantity)} SP · {formatVND(tooltipRow.cells[hoveredBar.quarter - 1].revenue)}</b>
                 </span>
                 <span className={`${styles.tooltipRow} ${styles.tooltipTotal}`}>
                   <span>Cả năm</span>
-                  <b>{formatNumber(hoveredRow.total.quantity)} SP · {compactVND(hoveredRow.total.revenue)}</b>
+                  <b>{formatNumber(tooltipRow.total.quantity)} SP · {formatVND(tooltipRow.total.revenue)}</b>
                 </span>
               </>
             ) : (
               <>
                 {QUARTERS.map((q, i) => (
-                  <span key={q} className={styles.tooltipRow}>
-                    <span><i className={styles.legendDot} style={{ backgroundColor: QUARTER_COLORS[q] }} />Quý {q}</span>
-                    <b>{formatNumber(hoveredRow.cells[i].quantity)} SP · {compactVND(hoveredRow.cells[i].revenue)}</b>
+                  <span key={q} className={`${styles.tooltipRow} ${selected === q ? styles.tooltipRowActive : ""}`}>
+                    <span>Quý {q}</span>
+                    <b>{formatNumber(tooltipRow.cells[i].quantity)} SP · {compactVND(tooltipRow.cells[i].revenue)}</b>
                   </span>
                 ))}
                 <span className={`${styles.tooltipRow} ${styles.tooltipTotal}`}>
                   <span>Cả năm</span>
-                  <b>{formatNumber(hoveredRow.total.quantity)} SP · {formatVND(hoveredRow.total.revenue)}</b>
+                  <b>{formatNumber(tooltipRow.total.quantity)} SP · {formatVND(tooltipRow.total.revenue)}</b>
                 </span>
               </>
             )}
@@ -308,6 +422,7 @@ export function ProductQuarterChart({ rows, metric, selected, year, loading, pin
         <div className={`${styles.chartSelectionCard} ${styles.chartSelectionPinned}`} role="status">
           <div className={styles.chartSelectionHead}>
             <div>
+              <span className={styles.productColorDot} style={{ backgroundColor: productColor(pinnedIndex), marginRight: 6 }} />
               <strong>#{pinnedIndex + 1} · {pinnedRow.product.name}</strong>
               <small className={styles.muted}> ({pinnedRow.product.sku})</small>
               <span className={styles.pinnedBadge}>Đang ghim</span>
@@ -321,7 +436,7 @@ export function ProductQuarterChart({ rows, metric, selected, year, loading, pin
           <div className={styles.chartSelectionGrid}>
             {QUARTERS.map((q, i) => (
               <div key={q} className={selected === q ? styles.chartSelectionActiveCell : undefined}>
-                <span><i className={styles.legendDot} style={{ backgroundColor: QUARTER_COLORS[q] }} />Quý {q}</span>
+                <span>Quý {q}</span>
                 <strong>{formatNumber(pinnedRow.cells[i].quantity)} SP</strong>
                 <small>{formatVND(pinnedRow.cells[i].revenue)}</small>
               </div>

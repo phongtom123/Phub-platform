@@ -19,7 +19,8 @@ type Receipt = {
 };
 type Props = {
   rows: DataRow[]; version: number; initialReceiptId: number | null;
-  onRowChanged: (row: DataRow) => void; onEditingChange: (editing: boolean) => void;
+  totals?: Record<string, string>;
+  onRowChanged: (row: DataRow, total?: string) => void; onEditingChange: (editing: boolean) => void;
   onDismissInitial: () => void;
 };
 const statuses: Record<string, string> = { NHAP: "Nháp", DA_NHAP: "Đã nhập", HUY: "Đã hủy" };
@@ -48,7 +49,9 @@ async function readReceipt(id: number, signal: AbortSignal, cache: RequestCache)
   return body;
 }
 
-export function ReceiptData({ rows, version, initialReceiptId, onRowChanged, onEditingChange, onDismissInitial }: Props) {
+const receiptTotal = (receipt: Receipt) => receipt.lines.reduce((sum, line) => sum + moneyCents(line.unit_price) * BigInt(line.quantity), BigInt(0));
+
+export function ReceiptData({ rows, version, initialReceiptId, totals, onRowChanged, onEditingChange, onDismissInitial }: Props) {
   const [selected, setSelected] = useState<number | null>(initialReceiptId);
   const selectedId = selected !== null && (selected === initialReceiptId || rows.some(row => row.ma_phieu_nhap === selected))
     ? selected : rows.length ? Number(rows[0].ma_phieu_nhap) : null;
@@ -72,7 +75,7 @@ export function ReceiptData({ rows, version, initialReceiptId, onRowChanged, onE
     readReceipt(selectedId, controller.signal, revision ? "reload" : "no-cache")
       .then(data => {
         if (controller.signal.aborted) return;
-        setDetail(data); onRowChanged(data.receipt);
+        setDetail(data); onRowChanged(data.receipt, moneyDecimal(receiptTotal(data)));
       })
       .catch(cause => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Không tải được phiếu nhập."); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -83,7 +86,7 @@ export function ReceiptData({ rows, version, initialReceiptId, onRowChanged, onE
     const data = await readReceipt(selectedId!, signal, "no-cache");
     if (!canApply()) return;
     setDetail(previous => sameAdminData(previous, data) ? previous : data);
-    onRowChanged(data.receipt);
+    onRowChanged(data.receipt, moneyDecimal(receiptTotal(data)));
   });
   const changed = useCallback((saved?: DataRow) => {
     invalidateAdminCache();
@@ -99,11 +102,11 @@ export function ReceiptData({ rows, version, initialReceiptId, onRowChanged, onE
     setSelected(id);
     if (initialReceiptId !== null) onDismissInitial();
   }
-  const total = current?.lines.reduce((sum, line) => sum + moneyCents(line.unit_price) * BigInt(line.quantity), BigInt(0)) ?? BigInt(0);
+  const total = current ? receiptTotal(current) : BigInt(0);
 
-  return <OrderSplitPane entityLabel="phiếu nhập hàng" storageKey="receipt" list={
+  return <OrderSplitPane entityLabel="phiếu nhập hàng" storageKey="receipt" defaultWidth={62} list={
     <ScrollableTable contained><table className={styles.list}>
-      <thead><tr><th>Mã phiếu</th><th>Ngày tạo</th><th>Kho</th><th>Trạng thái</th></tr></thead>
+      <thead><tr><th>Mã phiếu</th><th>Ngày tạo</th><th>Kho</th><th className={styles.money}>Tổng tiền</th><th>Trạng thái</th></tr></thead>
       <tbody>{rows.map(row => {
         const id = Number(row.ma_phieu_nhap), status = String(row.trang_thai);
         return <tr key={id} className={id === selectedId ? styles.selected : undefined} onClick={() => select(id)}>
@@ -111,9 +114,10 @@ export function ReceiptData({ rows, version, initialReceiptId, onRowChanged, onE
             disabled={editing} onClick={event => { event.stopPropagation(); select(id); }} title={String(row.ma_phieu_code ?? id)}>
             {row.ma_phieu_code || `PN-${id}`}</button><small>#{id}</small></td>
           <td>{date(row.ngay_tao)}</td><td>{text(row.ma_kho)}</td>
+          <td className={styles.money}>{totals?.[String(id)] !== undefined ? formatMoney(totals[String(id)]) : "—"}</td>
           <td><span className={`${styles.status} ${statusClass(status)}`}>{statuses[status] ?? status}</span></td>
         </tr>;
-      })}{!rows.length && <tr><td colSpan={4} className={styles.empty}>Không có phiếu nhập khớp bộ lọc.</td></tr>}</tbody>
+      })}{!rows.length && <tr><td colSpan={5} className={styles.empty}>Không có phiếu nhập khớp bộ lọc.</td></tr>}</tbody>
     </table></ScrollableTable>
   } detail={
     <section className={styles.detail} aria-label="Chi tiết nhập hàng" aria-busy={loading}>

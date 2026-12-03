@@ -79,7 +79,7 @@ export function OrderDetail({ row, columns, related, label, personName, version,
       <OrderBadges row={row} />
     </header>}
 
-    <div className={styles.layout}>
+    <div className={`${styles.layout}${hideTitle ? ` ${styles.stackedLayout}` : ""}`}>
       <div className={styles.mainColumn}>
         {detailData && <OrderInvoiceSection detail={detailData} />}
         <OrderFinancialSummary orderId={String(row.ma_donhang)} orderStatus={String(row.trang_thai ?? "")} version={version} financial={detailData?.financial} onRefresh={onRefresh} />

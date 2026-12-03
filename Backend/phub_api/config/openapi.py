@@ -132,8 +132,11 @@ def row_schema(name: str) -> dict:
             prop = {"anyOf": [prop, {"type": "null"}]}
         prop["description"] = description
         properties[field] = prop
+    required = list(EMPLOYEE_LOOKUP_FIELDS) if name == "employees" else list(properties)
+    if name == "voucher-uses":
+        properties["ma_code"] = {"type": ["string", "null"], "description": "Mã giảm giá tra cứu theo ma_voucher; chỉ trả cho nhân viên. Null nếu không còn tìm được mã."}
     return {"type": "object", "title": f"{RESOURCES[name].table}Read", "properties": properties,
-            "required": list(EMPLOYEE_LOOKUP_FIELDS) if name == "employees" else list(properties), "additionalProperties": False, "example": row_example(name)}
+            "required": required, "additionalProperties": False, "example": row_example(name)}
 
 
 def request_schema(name: str, patch: bool) -> dict:
@@ -177,6 +180,11 @@ def add_table_paths(spec: dict) -> None:
         if name in {"orders", "order-lines", "invoices", "payments", "voucher-uses"}:
             schemas[f"{base}Page"]["properties"]["order_id"] = {
                 "type": "string", "description": "Mã đơn đã lọc chính xác; chỉ trả khi request có order_id.",
+            }
+        if name == "receipts":
+            schemas[f"{base}Page"]["properties"]["receipt_totals"] = {
+                "type": "object", "description": "Tổng số lượng × giá nhập theo mã phiếu trên trang; tiền decimal dạng chuỗi.",
+                "additionalProperties": {"type": "string", "pattern": r"^\d+\.\d{2}$"},
             }
         if name == "orders":
             item = {"type": "object", "additionalProperties": False, "required": ["sku", "name", "quantity"], "properties": {

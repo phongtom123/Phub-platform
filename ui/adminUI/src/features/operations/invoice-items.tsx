@@ -7,14 +7,23 @@ import { formatMoney } from "./financial-summary";
 export function InvoiceItems({
   orderId,
   onReady,
+  prefetchedRows,
 }: {
   orderId: string;
   onReady: (ready: boolean) => void;
+  prefetchedRows?: DataRow[];
 }) {
   const [rows, setRows] = useState<DataRow[] | null>(null),
     [error, setError] = useState(""),
     [version, setVersion] = useState(0);
   useEffect(() => {
+    if (prefetchedRows) {
+      const valid = prefetchedRows.length > 0 && prefetchedRows.every(row => row.ma_donhang === orderId);
+      setRows(valid ? prefetchedRows : null);
+      setError(valid ? "" : "Chi tiết hóa đơn thiếu dòng hàng hoặc không đúng đơn hàng.");
+      onReady(valid);
+      return;
+    }
     const controller = new AbortController();
     onReady(false);
     setRows(null);
@@ -61,7 +70,7 @@ export function InvoiceItems({
       if (!controller.signal.aborted) setError(e.message);
     });
     return () => controller.abort();
-  }, [orderId, onReady, version]);
+  }, [orderId, onReady, version, prefetchedRows]);
   return (
     <section className="operation-history">
       <h2>Sản phẩm trên hóa đơn</h2>

@@ -26,6 +26,8 @@ def selected_columns(name: str, user: User, include_buyer_email: bool = True, or
              if include_buyer_email or name not in {"orders", "invoices"} or c["name"] != "email_nguoi_mua"]
     if name == "customers" and user.role == "NHAN_VIEN":
         parts.append("linked_account:TAI_KHOAN(ma_tk,trang_thai)")
+    if name == "voucher-uses" and user.role == "NHAN_VIEN":
+        parts.append("voucher_ref:VOUCHER(ma_code)")
     if order_summary:
         parts.extend(ORDER_SUMMARY_EMBEDS)
     if user.role == "KHACH_HANG" and name in CUSTOMER_CHILDREN:
@@ -60,6 +62,13 @@ def clean(rows: list[dict]) -> list[dict]:
 class TablesRepository:
     def __init__(self, client):
         self.client = client
+
+    def receipt_lines_page(self, receipt_ids, offset, limit):
+        # IDs come only from the authorized header page, never from an unscoped scan.
+        return (self.client.table("CT_PHIEU_NHAP")
+                .select("ma_phieu_nhap,sku,so_luong_nhap,gia_nhap::text", count="exact")
+                .in_("ma_phieu_nhap", receipt_ids).order("ma_phieu_nhap").order("sku")
+                .range(offset, offset + limit - 1).execute())
 
     def page(self, name, user, page, page_size, q, keys, order_id, filters=None):
         def read(summary):

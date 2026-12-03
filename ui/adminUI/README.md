@@ -560,6 +560,16 @@ nhân viên, dòng hàng, hóa đơn, giao dịch, voucher và số tiền tổn
 `order-financial-summary.tsx` nhận số tiền này thay vì gọi riêng hóa đơn/thanh toán.
 Biểu mẫu thu tiền vẫn đối chiếu lại bằng `readOrderPaymentContext` trước khi ghi.
 Hai bên chỉ tính giao dịch thành công và dùng phép tính thập phân chính xác.
+
+Trong subform đơn hàng, người mua và địa chỉ trên hóa đơn nằm dưới bảng sản phẩm;
+khối khách hàng/giao nhận và xử lý nằm ở phần dưới. Subform giữ mã đơn ở tiêu đề,
+ẩn dòng mã hóa đơn HD-… bên dưới; mã hóa đơn vẫn hiện trong bản in và trang riêng.
+Đơn có voucher hiện mã (`ma_code`) cùng số
+tiền giảm đã lưu, cả trong subform và trang hóa đơn riêng; không trừ giảm giá lần nữa.
+Lượt đã hủy được ghi rõ, mã không còn tra cứu được thì giữ số voucher để đối chiếu.
+Kiểm tra bằng `node tests/order-invoice-voucher.e2e.cjs` với HTTP fixtures. Có thể đặt
+`PHUB_ORDER_DETAIL_SNAPSHOT` tới JSON chi tiết đơn đã đọc để thử hiển thị dữ liệu đó;
+browser test chặn toàn bộ API ghi dữ liệu.
 Còn phải thu = max(0, tổng hóa đơn − (đã thu − đã hoàn)). Khi chưa có hóa đơn,
 tổng và số còn phải thu được ghi rõ là chưa xác định, không thay bằng 0.
 Khối tự cập nhật theo phiên bản trang sau thao tác, thăm dò 10 giây theo
@@ -577,6 +587,17 @@ Kiểm thử với HTTP fixtures, không ghi dữ liệu thật:
 `node tests/order-detail-format.test.cjs`, `node tests/order-financial-summary.e2e.cjs`
 và `node tests/order-navigation.e2e.cjs` (đặt `PHUB_ADMIN_TEST_URL` theo port admin
 cho các bài E2E).
+
+## Nhập hàng
+
+Danh sách phiếu nhập có cột Tổng tiền, tính tổng số lượng × giá nhập của các dòng.
+API danh sách trả `receipt_totals` theo mã phiếu trong cùng lượt đọc; không cần bấm
+từng phiếu để tải số tổng. Phiếu rỗng có tổng 0; chưa xác định được tổng thì hiện `—`.
+Subform đặt Tổng thành tiền ngay dưới bảng Sản phẩm nhập hàng và cập nhật sau khi sửa dòng.
+Phép tính dùng thập phân chính xác. Không thay đổi tồn kho hay cách xác nhận nhập.
+
+Kiểm tra bằng `node tests/receipt-workspace.e2e.cjs` với HTTP fixtures;
+đặt `PHUB_STAFF_TEST_URL`, `PHUB_PLAYWRIGHT_MODULE`, `PHUB_CHROMIUM_EXECUTABLE` theo máy.
 
 ## Khuyến mãi một trang và tab voucher
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { BarChart3, Calendar, CalendarDays, Download, Layers, RefreshCw, Tag, X } from "lucide-react";
 import { PieChartSVG } from "../customer-insights/pie-chart-svg";
 import base from "../customer-insights/customer-insights.module.css";
@@ -22,8 +22,8 @@ import { useProductInsights } from "./use-product-insights";
 import { BarChart } from "./bar-chart";
 import { FinancialOverviewPanel } from "./financial-overview-panel";
 import {
+  PRODUCT_COLORS,
   ProductQuarterChart,
-  QUARTER_COLORS,
   QUARTERS,
   quarterStarted,
   storeQuarterTotals,
@@ -33,6 +33,7 @@ import {
 } from "./quarterly-product-comparison";
 import { buildProductInsightsWorkbook, productInsightsFileName } from "./product-insights-xlsx";
 import { vietnamDay } from "../dashboard/dashboard-data";
+import { ReportTableActions } from "./report-table-actions";
 
 const PALETTE = ["#3b82f6", "#10b981", "#f59e0b", "#8b5cf6", "#ec4899", "#06b6d4", "#f97316", "#64748b"];
 const share = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 1000) / 10 : 0);
@@ -45,18 +46,25 @@ const MONTH_METRICS: Record<MonthMetric, { tab: string; unit: "count" | "money";
 };
 
 /** One topic shown twice: the table on the left and the same figures as a chart on the right. */
-function Pair({ index, icon, title, table, chart, chartTools, wideLeft = false }: {
-  index: number; icon: React.ReactNode; title: string; table: React.ReactNode; chart: React.ReactNode; chartTools?: React.ReactNode; wideLeft?: boolean;
+function Pair({ index, icon, title, table, chart, chartTools, wideLeft = false, fileName, sheetName, tableDisabled = false, excelData }: {
+  index: number; icon: React.ReactNode; title: string; table: React.ReactNode; chart: React.ReactNode; chartTools?: React.ReactNode;
+  wideLeft?: boolean; fileName: string; sheetName: string; tableDisabled?: boolean;
+  excelData?: React.ComponentProps<typeof ReportTableActions>["excelData"];
 }) {
+  const tableContainer = useRef<HTMLDivElement>(null);
   return (
     <section className={styles.pairSection} aria-label={title}>
       <div className={styles.pairHeading}>
         <h2>{icon} {index}. {title}</h2>
+        <ReportTableActions fileName={fileName} sheetName={sheetName} printTitle={title}
+          disabled={tableDisabled} excelData={excelData} tableContainer={tableContainer} />
       </div>
       <div className={`${styles.pairRow} ${wideLeft ? styles.pairRowWide : ""}`}>
         <div className={`${base.card} ${styles.pairCard}`}>
-          <span className={styles.pairTag}>Bảng số liệu</span>
-          {table}
+          <div ref={tableContainer} className={styles.tablePrintArea}>
+            <span className={styles.pairTag}>Bảng số liệu</span>
+            {table}
+          </div>
         </div>
         <div className={`${base.card} ${styles.pairCard}`}>
           <div className={styles.pairCardHead}>
@@ -274,6 +282,19 @@ export function ProductInsightsView() {
   const topMonthTopQty = yearTop.reduce((s, p) => s + p.quantity_sold, 0);
   const topMonthTopRev = yearTop.reduce((s, p) => s + Number(p.revenue), 0);
   const sumCells = (cells: QuarterCell[]) => ({ quantity: cells.reduce((s, c) => s + c.quantity, 0), revenue: cells.reduce((s, c) => s + c.revenue, 0) });
+  const excelQuarterValues = (cells: QuarterCell[]) => [...cells, sumCells(cells)].flatMap(cell => [cell.quantity, cell.revenue]);
+  const quarterlyExcel = {
+    headers: ["Hạng", "Sản phẩm", "SKU", "Loại sản phẩm", ...[...QUARTERS.map(q => `Quý ${q}`), "Cả năm"].flatMap(period => [
+      `${period} - Số lượng`, `${period} - Doanh thu (₫)`,
+    ])],
+    rows: [
+      ...productQuarters.rows.map(({ product, cells }, index) => [
+        index + 1, product.name, product.sku, product.category_name, ...excelQuarterValues(cells),
+      ]),
+      [null, "Tổng top 10", null, null, ...excelQuarterValues(topTotals)],
+      [null, "Toàn cửa hàng", null, null, ...excelQuarterValues(storeTotals)],
+    ],
+  };
   const quarterCell = (cell: QuarterCell, state: "loading" | "error" | "ok") => state === "loading" ? "…"
     : state === "error" ? <span className={styles.muted}>Lỗi</span>
     : cell.quantity === 0 && cell.revenue === 0
@@ -284,7 +305,14 @@ export function ProductInsightsView() {
           <span className={styles.muted}>{compactVND(cell.revenue)}</span>
         </span>
       );
-  const selectTopQuarter = (q: QuarterNumber) => quarterStarted(topYear, q) && setTopQuarter(prev => (prev === q ? null : q));
+  const selectTopQuarter = (q: QuarterNumber | null) => {
+    if (q === null) {
+      setTopQuarter(null);
+      return;
+    }
+    if (!quarterStarted(topYear, q)) return;
+    setTopQuarter(prev => (prev === q ? null : q));
+  };
   const months = report?.timeline ?? [];
   const monthTotal = {
     quantity: months.reduce((s, m) => s + m.items_sold, 0),
@@ -325,7 +353,7 @@ export function ProductInsightsView() {
             <td className={styles.truncate} title={m.label}><strong>{m.label}</strong></td>
             <td className={styles.num}>{formatNumber(m.items_sold)}</td>
             <td className={styles.num}>{formatNumber(m.invoice_count)}</td>
-            <td className={styles.num} title={formatVND(m.pre_tax)}><strong>{formatVND(m.pre_tax)}</strong></td>
+            <td className={styles.num} title={formatVND(m.pre_tax)} data-excel-value={m.pre_tax}><strong>{formatVND(m.pre_tax)}</strong></td>
             <td className={styles.num}>{share(Number(m.pre_tax), monthTotal.revenue)}%</td>
           </tr>
         ))}
@@ -335,7 +363,7 @@ export function ProductInsightsView() {
           <td>Tổng</td>
           <td className={styles.num}>{formatNumber(monthTotal.quantity)}</td>
           <td className={styles.num}>{formatNumber(monthTotal.invoices)}</td>
-          <td className={styles.num} title={formatVND(monthTotal.revenue)}>{formatVND(monthTotal.revenue)}</td>
+          <td className={styles.num} title={formatVND(monthTotal.revenue)} data-excel-value={monthTotal.revenue}>{formatVND(monthTotal.revenue)}</td>
           <td className={styles.num}>{monthTotal.revenue > 0 ? "100%" : "—"}</td>
         </tr>
       </tfoot>
@@ -446,9 +474,12 @@ export function ProductInsightsView() {
       {/* 1. Top 10 sản phẩm theo quý / theo khoảng tháng */}
       <Pair
         index={1}
-        wideLeft={!topHasMonth}
         icon={<Calendar size={18} color="#14a800" />}
         title={topHasMonth ? `Top 10 sản phẩm · ${topScopeLabel}` : `Top 10 sản phẩm theo quý · năm ${topYear}`}
+        fileName={`top-10-san-pham-${topFetchScope.start ?? "tat-ca"}-${topFetchScope.end ?? ""}.xlsx`}
+        sheetName="Top 10 sản phẩm"
+        excelData={topHasMonth ? undefined : quarterlyExcel}
+        tableDisabled={quarterly.loading || !!quarterly.error || (!topHasMonth && (productQuarters.loading || productQuarters.failed > 0)) || yearTop.length === 0}
         chartTools={
           <div className={base.periodTabs} aria-label="Chỉ số biểu đồ mục 1">
             {([["quantity", "Số lượng"], ["revenue", "Doanh thu"]] as const).map(([key, label]) => (
@@ -498,7 +529,7 @@ export function ProductInsightsView() {
                       </div>
                     </td>
                     <td className={styles.num}><strong>{formatNumber(p.quantity_sold)} SP</strong></td>
-                    <td className={styles.num} title={formatVND(p.revenue)}><strong>{formatVND(p.revenue)}</strong></td>
+                    <td className={styles.num} title={formatVND(p.revenue)} data-excel-value={p.revenue}><strong>{formatVND(p.revenue)}</strong></td>
                     <td className={styles.num}>{share(Number(p.revenue), topMonthStoreRev)}%</td>
                   </tr>
                 );
@@ -508,13 +539,13 @@ export function ProductInsightsView() {
               <tr className={styles.totalRow}>
                 <td>Tổng top 10</td>
                 <td className={styles.num}>{formatNumber(topMonthTopQty)} SP</td>
-                <td className={styles.num} title={formatVND(topMonthTopRev)}>{formatVND(topMonthTopRev)}</td>
+                <td className={styles.num} title={formatVND(topMonthTopRev)} data-excel-value={topMonthTopRev}>{formatVND(topMonthTopRev)}</td>
                 <td className={styles.num}>{share(topMonthTopRev, topMonthStoreRev)}%</td>
               </tr>
               <tr className={styles.totalRow}>
                 <td>Toàn cửa hàng</td>
                 <td className={styles.num}>{formatNumber(topMonthStoreQty)} SP</td>
-                <td className={styles.num} title={formatVND(topMonthStoreRev)}>{formatVND(topMonthStoreRev)}</td>
+                <td className={styles.num} title={formatVND(topMonthStoreRev)} data-excel-value={topMonthStoreRev}>{formatVND(topMonthStoreRev)}</td>
                 <td className={styles.num}>{topMonthStoreRev > 0 ? "100%" : "—"}</td>
               </tr>
             </tfoot>
@@ -542,7 +573,7 @@ export function ProductInsightsView() {
                         className={`${styles.thButton} ${topQuarter === q ? styles.thButtonActive : ""}`}
                         title={quarterStarted(topYear, q) ? `Chỉ xem Quý ${q}/${topYear} ở mục 1` : `Quý ${q}/${topYear} chưa bắt đầu`}
                         onClick={() => selectTopQuarter(q)}>
-                        <span className={styles.legendDot} style={{ backgroundColor: QUARTER_COLORS[q] }} />Quý {q}
+                        Quý {q}
                       </button>
                     </th>
                   ))}
@@ -563,6 +594,11 @@ export function ProductInsightsView() {
                       <td>
                         <div className={styles.rankProductCell}>
                           <span className={`${styles.rankBadge} ${rankClass}`}>{index + 1}</span>
+                          <span
+                            className={styles.productColorDot}
+                            style={{ backgroundColor: PRODUCT_COLORS[index % PRODUCT_COLORS.length] }}
+                            aria-hidden="true"
+                          />
                           <div className={styles.rankProductInfo}>
                             <strong className={styles.truncate} title={`${row.product.name} (${row.product.sku})`}>{row.product.name}</strong>
                             <small className={`${styles.muted} ${styles.truncate}`}>{row.product.sku} · {row.product.category_name}</small>
@@ -709,6 +745,9 @@ export function ProductInsightsView() {
         index={2}
         icon={<CalendarDays size={18} color="#14a800" />}
         title={`Theo tháng · ${detailScopeLabel}`}
+        fileName={`doanh-thu-theo-thang-${detailScope.start ?? "tat-ca"}-${detailScope.end ?? ""}.xlsx`}
+        sheetName="Doanh thu theo tháng"
+        tableDisabled={detail.loading || !!detail.error || months.length === 0}
         chartTools={
           <div className={base.periodTabs} aria-label="Chỉ số biểu đồ tháng">
             {(Object.keys(MONTH_METRICS) as MonthMetric[]).map(key => (
@@ -739,6 +778,9 @@ export function ProductInsightsView() {
         index={3}
         icon={<Layers size={18} color="#14a800" />}
         title={`Theo loại sản phẩm · ${detailScopeLabel}`}
+        fileName={`theo-loai-san-pham-${detailScope.start ?? "tat-ca"}-${detailScope.end ?? ""}.xlsx`}
+        sheetName="Theo loại sản phẩm"
+        tableDisabled={detail.loading || !!detail.error || categories.length === 0}
         table={detailState ?? (categories.length === 0 ? <p className={styles.empty}>Chưa có loại sản phẩm.</p> : (
           <table className={`${base.timelineTable} ${styles.compactTable}`}>
             <colgroup>
@@ -770,7 +812,7 @@ export function ProductInsightsView() {
                   </td>
                   <td className={styles.num}>{formatNumber(cat.quantity_sold)}</td>
                   <td className={styles.num}>{formatNumber(cat.available_units)}</td>
-                  <td className={styles.num} title={formatVND(cat.revenue)}><strong>{compactVND(Number(cat.revenue))}</strong></td>
+                  <td className={styles.num} title={formatVND(cat.revenue)} data-excel-value={cat.revenue}><strong>{compactVND(Number(cat.revenue))}</strong></td>
                   <td className={styles.num}>{cat.revenue_percentage}%</td>
                 </tr>
               ))}
@@ -798,6 +840,9 @@ export function ProductInsightsView() {
         index={4}
         icon={<Tag size={18} color="#14a800" />}
         title={`Theo thương hiệu · ${detailScopeLabel}`}
+        fileName={`theo-thuong-hieu-${detailScope.start ?? "tat-ca"}-${detailScope.end ?? ""}.xlsx`}
+        sheetName="Theo thương hiệu"
+        tableDisabled={detail.loading || !!detail.error || brands.length === 0}
         table={detailState ?? (brands.length === 0 ? <p className={styles.empty}>Chưa có dữ liệu thương hiệu.</p> : (
           <table className={`${base.timelineTable} ${styles.compactTable}`}>
             <colgroup>
@@ -829,7 +874,7 @@ export function ProductInsightsView() {
                   </td>
                   <td className={styles.num}>{formatNumber(b.product_count)}</td>
                   <td className={styles.num}>{formatNumber(b.quantity_sold)}</td>
-                  <td className={styles.num} title={formatVND(b.revenue)}><strong>{compactVND(Number(b.revenue))}</strong></td>
+                  <td className={styles.num} title={formatVND(b.revenue)} data-excel-value={b.revenue}><strong>{compactVND(Number(b.revenue))}</strong></td>
                   <td className={styles.num}>{b.revenue_percentage}%</td>
                 </tr>
               ))}
