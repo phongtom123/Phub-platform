@@ -1,52 +1,9 @@
-.sectionTitle {
-  margin: 8px 0 12px;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: #6a7963;
-}
-
-.dateFilter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; min-width: 0; max-width: 100%; }
-.dateFilterTabs { display: contents; }
-.dateFilterTabs > div { flex-wrap: wrap; max-width: 100%; box-sizing: border-box; }
-.dateFilterTabs button { padding: 6px 8px; font-size: 12px; white-space: normal; max-width: 100%; }
-.dateFilterForm { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: flex-end; gap: 8px; max-width: 100%; min-width: 0; }
-.dateFilterForm label { display: flex; flex: 0 0 150px; flex-direction: column; gap: 5px; color: #5d6c55; font-size: 12px; min-width: 0; max-width: 100%; }
-.dateFilterForm label.dateFilterMode { flex: 0 0 170px; }
-.dateFilterActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; }
-.dateFilterForm input, .dateFilterForm select { width: 100%; min-width: 0; box-sizing: border-box; height: 38px; padding: 0 10px; border: 1px solid #d9e1d5; border-radius: 8px; background: #fff; color: #253320; font: inherit; font-size: 13px; }
-.dateFilterError { flex-basis: 100%; margin: 0; color: #b42318; font-size: 13px; }
-
-.pieGrid4 {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-  margin-bottom: 24px;
-}
-
-.stockBadge {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.stockOut {
-  background: #fdecec;
+/* ===== Tiện ích chung cho bảng & trạng thái ===== */
+.dateFilterError {
+  flex-basis: 100%;
+  margin: 0;
   color: #b42318;
-}
-
-.stockLow {
-  background: #fff4e0;
-  color: #b54708;
-}
-
-.stockOk {
-  background: #eaf6e6;
-  color: #227a12;
+  font-size: 13px;
 }
 
 .muted {
@@ -67,344 +24,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-.productButton {
-  display: block;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: #1f2a1c;
-  font: inherit;
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-}
-
-.productButton:hover,
-.productButton:focus-visible {
-  color: #118a00;
-  text-decoration: underline;
-}
-
 .clickableRow {
   cursor: pointer;
 }
 
 .clickableRow:hover td {
   background: #f6faf3;
-}
-
-.backdrop {
-  position: fixed;
-  z-index: 120;
-  inset: 0;
-  display: flex;
-  justify-content: flex-end;
-  background: rgb(15 23 12 / 18%);
-}
-
-.drawer {
-  width: min(860px, calc(100vw - 32px));
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  background: #f7f9f5;
-  box-shadow: -20px 0 60px rgb(0 0 0 / 24%);
-  animation: drawerIn 0.25s cubic-bezier(0.22, 0.8, 0.3, 1);
-}
-
-@keyframes drawerIn {
-  from { transform: translateX(40px); opacity: 0; }
-  to { transform: none; opacity: 1; }
-}
-
-.drawerHeader {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 16px;
-  padding: 18px 22px;
-  border-bottom: 1px solid #e1e7de;
-  background: #fff;
-}
-
-.drawerHeader p {
-  margin: 0 0 4px;
-  color: #6a7963;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.drawerHeader h2 {
-  margin: 0 0 4px;
-  font-size: 18px;
-  line-height: 1.35;
-  color: #1f2a1c;
-}
-
-.drawerHeader button {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 1px solid #e1e7de;
-  border-radius: 8px;
-  background: #fff;
-  cursor: pointer;
-}
-
-.drawerBody {
-  flex: 1;
-  overflow-y: auto;
-  padding: 18px 22px 28px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.drawerMetrics {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.drawerMetrics > div {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 12px 14px;
-  border: 1px solid #e1e7de;
-  border-radius: 10px;
-  background: #fff;
-  min-width: 0;
-}
-
-.drawerMetrics span,
-.drawerMetrics small {
-  color: #6a7963;
-  font-size: 12px;
-}
-
-.drawerMetrics strong {
-  font-size: 17px;
-  color: #1f2a1c;
-  overflow-wrap: anywhere;
-}
-
-.drawerTwoCol {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.drawerTwoCol > div { min-width: 0; }
-.warehouseTable { width: 100%; table-layout: fixed; }
-.warehouseTable th, .warehouseTable td { padding: 10px 6px; white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
-.warehouseTable th:not(:first-child), .warehouseTable td:not(:first-child) { text-align: right; }
-
-.drawerCardTitle,
-.chartHead h3 {
-  margin: 0 0 12px;
-  font-size: 15px;
-  color: #253320;
-}
-
-.chartHead {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 8px;
-}
-
-.chartHead h3 {
-  margin: 0;
-}
-
-.chartControls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.chartControls button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.trendTitle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-size: 16px;
-  color: #253320;
-}
-
-.trendFilters { margin: 16px 0; }
-
-.chartWrap {
-  position: relative;
-}
-
-.chartSvg {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-}
-
-.chartSvg rect:focus {
-  outline: none;
-}
-
-.chartSvg rect:focus-visible {
-  outline: 2px solid #14a800;
-  outline-offset: -2px;
-}
-
-.chartValue {
-  fill: #253320;
-  font-size: 11px;
-  font-weight: 600;
-  pointer-events: none;
-}
-
-.chartTick {
-  fill: #788771;
-  font-size: 11px;
-}
-
-.barChartStack {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.chartTooltip {
-  position: absolute;
-  top: 4px;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 196px;
-  max-width: min(300px, calc(100% - 16px));
-  padding: 9px 11px;
-  border: 1px solid #d5e5d0;
-  border-radius: 10px;
-  background: rgb(255 255 255 / 97%);
-  backdrop-filter: blur(4px);
-  box-shadow: 0 8px 24px rgb(15 35 12 / 14%);
-  color: #4d5b47;
-  font-size: 12px;
-  line-height: 1.4;
-  pointer-events: none;
-}
-
-.tooltipTitle {
-  display: block;
-  margin-bottom: 2px;
-  color: #1f2a1c;
-  font-size: 12.5px;
-  font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.tooltipRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 2px 6px;
-  margin: 0 -6px;
-  border-radius: 5px;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.tooltipRow b {
-  color: #1f2a1c;
-  font-weight: 700;
-}
-
-.tooltipRowActive {
-  background: #eaf7e6;
-  color: #118a00;
-  font-weight: 700;
-}
-
-.tooltipRowActive b {
-  color: #118a00;
-}
-
-.tooltipTotal {
-  margin-top: 2px;
-  padding-top: 4px;
-  border-top: 1px solid #e6ede3;
-  color: #1f2a1c;
-  font-weight: 600;
-}
-
-.chartDetailGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
-  gap: 8px;
-}
-
-.chartDetailGrid > div {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 7px 10px;
-  border: 1px solid #e4ece0;
-  border-radius: 8px;
-  background: #fff;
-  min-width: 0;
-}
-
-.chartDetailGrid span {
-  font-size: 11px;
-  color: #5d6c55;
-  font-weight: 600;
-}
-
-.chartDetailGrid strong {
-  font-size: 13px;
-  color: #1f2a1c;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.chartTooltipPinned {
-  pointer-events: auto;
-  border-color: #14a800;
-  box-shadow: 0 6px 20px rgb(20 168 0 / 16%);
-}
-
-.chartTooltipHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.tooltipUnpin {
-  padding: 1px 6px;
-  border: 1px solid #cfe8c7;
-  border-radius: 999px;
-  background: #f2fbf0;
-  color: #118a00;
-  font: inherit;
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
 }
 
 .pinnedTableRow td {
@@ -416,25 +41,93 @@
   box-shadow: inset 3px 0 0 #14a800;
 }
 
-.chartSelectionPinned {
-  border-color: #14a800;
-  background: #f1faee;
-  box-shadow: 0 0 0 2px rgb(20 168 0 / 10%);
+.totalRow td {
+  border-top: 2px solid #d9e1d5;
+  background: #f6faf3;
+  font-weight: 800;
+  color: #1f2a1c;
 }
 
-.pinnedBadge {
+.truncate {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+td.truncate,
+th.truncate {
+  display: table-cell;
+}
+
+.legendDot {
   display: inline-block;
-  margin-left: 8px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: #14a800;
-  color: #fff;
-  font-size: 10.5px;
-  font-weight: 700;
+  width: 9px;
+  height: 9px;
+  margin-right: 8px;
+  border-radius: 50%;
   vertical-align: middle;
 }
 
-/* ===== Multi-year Financial Overview Panel (above paired tables & charts) ===== */
+.linkBtn {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: #14a800;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+/* ===== Huy hiệu xếp hạng Top 1–3 ===== */
+.rankBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 800;
+  flex-shrink: 0;
+  background: #f1f5f0;
+  color: #4d5b47;
+  border: 1px solid #e3e9e0;
+}
+
+.rank1 {
+  background: #fef3c7;
+  color: #b45309;
+  border-color: #fde68a;
+}
+
+.rank2 {
+  background: #e2e8f0;
+  color: #334155;
+  border-color: #cbd5e1;
+}
+
+.rank3 {
+  background: #ffedd5;
+  color: #c2410c;
+  border-color: #fed7aa;
+}
+
+.rankProductCell {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 200px;
+}
+
+.rankProductInfo {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ===== 1. Bảng tổng hợp thu – chi nhiều năm & doanh số bán hàng ===== */
 .overviewCard {
   display: flex;
   flex-direction: column;
@@ -461,13 +154,6 @@
   font-size: 16.5px;
   font-weight: 800;
   color: #1c2719;
-}
-
-.overviewSub {
-  margin: 0;
-  font-size: 12.5px;
-  color: #64745d;
-  line-height: 1.45;
 }
 
 .overviewKpiGrid {
@@ -552,13 +238,6 @@
   font-weight: 700;
 }
 
-.overviewTableFrame {
-  border: 1px solid #e5ece2;
-  border-radius: 10px;
-  overflow: hidden;
-  background: #fff;
-}
-
 .overviewSplit {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
@@ -571,6 +250,13 @@
   flex-direction: column;
   gap: 10px;
   min-width: 0;
+}
+
+.overviewTableFrame {
+  border: 1px solid #e5ece2;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff;
 }
 
 .overviewChartBox {
@@ -586,13 +272,6 @@
 .overviewScrollY {
   max-height: 360px;
   overflow-y: auto;
-}
-
-.overviewScrollY .compactTable thead th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: #f9fbf8;
 }
 
 .overviewTable {
@@ -689,21 +368,6 @@
   vertical-align: middle;
 }
 
-.yearRowBtn {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-weight: 700;
-  color: #1c2719;
-  cursor: pointer;
-}
-
-.yearRowBtn:hover {
-  color: #14a800;
-  text-decoration: underline;
-}
-
 .quarterCellLink {
   padding: 3px 6px;
   margin-right: -6px;
@@ -729,497 +393,7 @@
   font-weight: 500;
 }
 
-.overviewFootnote {
-  margin: 0;
-  font-size: 11.5px;
-  color: #74846d;
-  line-height: 1.45;
-}
-
-@media (max-width: 1100px) {
-  .overviewKpiGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .overviewSplit {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 640px) {
-  .overviewKpiGrid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.chartTooltip strong {
-  color: #1f2a1c;
-  font-size: 13px;
-}
-
-.chartTooltip b {
-  color: #1f2a1c;
-  white-space: nowrap;
-}
-
-.dataDetails {
-  margin-top: 8px;
-  font-size: 13px;
-}
-
-.dataDetails summary {
-  cursor: pointer;
-  color: #3d6b2f;
-  font-weight: 600;
-  margin-bottom: 8px;
-}
-
-.listToolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.listToolbar select {
-  height: 38px;
-  padding: 0 10px;
-  border: 1px solid #d9e1d5;
-  border-radius: 8px;
-  background: #fff;
-  color: #253320;
-  font: inherit;
-  font-size: 13px;
-}
-
-.searchBox {
-  flex: 1 1 220px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 38px;
-  padding: 0 12px;
-  border: 1px solid #d9e1d5;
-  border-radius: 8px;
-  background: #fff;
-  color: #6a7963;
-}
-
-.searchBox:focus-within {
-  border-color: #14a800;
-  box-shadow: 0 0 0 3px rgb(20 168 0 / 12%);
-}
-
-.searchBox input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: none;
-  background: transparent;
-  color: #1f2a1c;
-  font: inherit;
-  font-size: 13px;
-}
-
-.pager {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  margin-top: 12px;
-  color: #6a7963;
-  font-size: 12.5px;
-}
-
-.pager > div {
-  display: flex;
-  gap: 8px;
-}
-
-.metricButton {
-  width: 100%;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-
-.metricButton:hover,
-.metricButton:focus-visible {
-  border-color: #14a800;
-  box-shadow: 0 4px 14px rgb(20 168 0 / 12%);
-  outline: none;
-}
-
-.metricHint {
-  margin-top: 6px;
-  color: #118a00;
-  font-size: 11.5px;
-  font-weight: 600;
-}
-
-.cardSearch {
-  flex: 0 0 auto;
-  width: 100%;
-  max-width: 420px;
-  height: 38px;
-  box-sizing: border-box;
-  margin: 0;
-}
-
-.suggestWrap {
-  position: relative;
-  flex: 1 1 220px;
-  min-width: 0;
-}
-
-.suggestWrap .searchBox {
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.suggestList {
-  position: absolute;
-  z-index: 5;
-  top: calc(100% + 4px);
-  left: 0;
-  right: 0;
-  max-height: 360px;
-  overflow-y: auto;
-  margin: 0;
-  padding: 4px;
-  list-style: none;
-  border: 1px solid #d9e1d5;
-  border-radius: 10px;
-  background: #fff;
-  box-shadow: 0 10px 30px rgb(0 0 0 / 12%);
-}
-
-.suggestItem {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  cursor: pointer;
-}
-
-.suggestItem > span:first-child {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.suggestItem strong {
-  color: #1f2a1c;
-  font-size: 13px;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.suggestItem small {
-  color: #6a7963;
-  font-size: 11.5px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.suggestActive {
-  background: #eef7ea;
-}
-
-.suggestNote {
-  padding: 8px 10px;
-  color: #6a7963;
-  font-size: 12px;
-}
-
-.match {
-  background: #dff3d6;
-  color: inherit;
-  font-weight: 700;
-  border-radius: 2px;
-}
-
-.searchState {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  color: #4d5b47;
-  font-size: 12.5px;
-}
-
-.searchState button {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: #118a00;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  text-decoration: underline;
-}
-
-.truncate {
-  display: block;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-td.truncate,
-th.truncate {
-  display: table-cell;
-}
-
-.listTable {
-  table-layout: fixed;
-  width: 100%;
-  /* Below this the name column would collapse; the wrapper scrolls instead. */
-  min-width: 560px;
-}
-
-.listTable td:first-child {
-  min-width: 0;
-}
-
-.colCount {
-  width: 84px;
-}
-
-.colStock {
-  width: 112px;
-}
-
-.colMoney {
-  width: 136px;
-}
-
-.colValue {
-  width: 168px;
-}
-
-.nameTip {
-  position: fixed;
-  z-index: 200;
-  padding: 6px 8px;
-  border: 1px solid #d9e1d5;
-  border-radius: 8px;
-  background: #fff;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 14%);
-  color: #1f2a1c;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.4;
-  white-space: normal;
-  pointer-events: none;
-}
-
-.scrollTarget {
-  /* Leave room for the sticky top bar when scrolled into view. */
-  scroll-margin-top: 88px;
-}
-
-.segmentButton {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  margin: 0;
-  padding: 6px 8px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background 0.15s, border-color 0.15s;
-}
-
-.segmentButton:hover,
-.segmentButton:focus-visible {
-  background: #f6faf3;
-  outline: none;
-  border-color: #d9e1d5;
-}
-
-.segmentSelected,
-.segmentSelected:hover {
-  background: #eef7ea;
-  border-color: #14a800;
-}
-
-.segmentState {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 14px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: #eef7ea;
-  color: #2f4a26;
-  font-size: 12.5px;
-}
-
-.segmentState button {
-  margin-left: auto;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: #118a00;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  text-decoration: underline;
-}
-
-@media (max-width: 1100px) {
-  .pieGrid4 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 650px) {
-  .pieGrid4 {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 760px) {
-  .drawer {
-    width: 100vw;
-  }
-  .drawerMetrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .drawerTwoCol {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .drawerHeader,
-  .drawerBody {
-    padding-left: 16px;
-    padding-right: 16px;
-  }
-}
-
-/* ===== Redesigned Split Layout: Left = Quarters Table (all products), Right = Quarter Cards + Charts ===== */
-.splitStatsChart {
-  display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
-  margin-bottom: 24px;
-}
-
-.quarterLeftCard,
-.quarterRightCard {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  box-shadow: 0 2px 10px rgb(20 40 16 / 4%);
-}
-
-.quarterLeftHeader {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid #edf2ea;
-}
-
-.quarterFilterRow {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-}
-
-.quarterMiniCardSelected {
-  border-color: #14a800 !important;
-  box-shadow: 0 0 0 2px rgb(20 168 0 / 16%);
-}
-
-/* Grouped 4-quarter x 3-metric bar chart */
-.groupedLegend {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  font-size: 12px;
-  color: #3f4e39;
-}
-
-.groupedLegendItem {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: #f4f7f2;
-  border: 1px solid #e5ece1;
-  font-weight: 600;
-}
-
-.groupedLegendDot {
-  width: 9px;
-  height: 9px;
-  border-radius: 3px;
-  flex-shrink: 0;
-}
-
-.groupedChartGrid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.quarterZoneBtn {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
-  padding: 14px 10px 12px;
-  border: 1.5px solid #e3eae0;
-  border-radius: 12px;
-  background: linear-gradient(180deg, #ffffff 0%, #f9fbf8 100%);
-  cursor: pointer;
-  transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease, opacity 0.16s ease, box-shadow 0.16s ease;
-}
-
-.quarterZoneBtn:hover {
-  transform: translateY(-2px);
-  border-color: #8fd480;
-  background: linear-gradient(180deg, #ffffff 0%, #f1faf0 100%);
-  box-shadow: 0 6px 16px rgb(20 168 0 / 8%);
-}
-
-.quarterZoneActive {
-  border-color: #14a800;
-  background: linear-gradient(180deg, #f6fdf4 0%, #eaf7e6 100%);
-  box-shadow: 0 4px 14px rgb(20 168 0 / 14%), 0 0 0 2px rgb(20 168 0 / 14%);
-}
-
-.quarterZoneDimmed {
-  opacity: 0.48;
-}
-
-.quarterZoneBtn:disabled {
-  cursor: not-allowed;
-  transform: none;
-  box-shadow: none;
-}
-
+/* ===== 2. Thanh bộ lọc thời gian ===== */
 .scopeBar {
   display: flex;
   flex-wrap: wrap;
@@ -1234,6 +408,26 @@ th.truncate {
 .scopeBar button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+.yearSelect {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #354332;
+}
+
+.yearSelect select {
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid #d9e1d5;
+  border-radius: 8px;
+  background: #fff;
+  color: #253320;
+  font: inherit;
+  font-size: 13px;
 }
 
 .scopeChip {
@@ -1252,7 +446,23 @@ th.truncate {
   color: #64745d;
 }
 
-/* ===== Paired sections: table (left) and chart of the same figures (right) ===== */
+.scopeChip button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border: 1px solid #b7dcae;
+  border-radius: 999px;
+  background: #fff;
+  color: #118a00;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ===== 3. Khối Bảng + Biểu đồ song song (Top 10 sản phẩm) ===== */
 .pairSection {
   margin-bottom: 28px;
 }
@@ -1275,21 +485,11 @@ th.truncate {
   color: #1f2a1c;
 }
 
-.pairHeading p {
-  margin: 0;
-  color: #6a7963;
-  font-size: 12.5px;
-}
-
 .pairRow {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 18px;
   align-items: stretch;
-}
-
-.pairRowWide {
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
 }
 
 .pairCard {
@@ -1321,13 +521,6 @@ th.truncate {
   font-weight: 700;
   letter-spacing: 0.03em;
   text-transform: uppercase;
-}
-
-.totalRow td {
-  border-top: 2px solid #d9e1d5;
-  background: #f6faf3;
-  font-weight: 800;
-  color: #1f2a1c;
 }
 
 .tableActions {
@@ -1370,82 +563,167 @@ th.truncate {
   min-width: 0;
 }
 
-.rowDisabled td {
-  color: #a3ad9e;
+/* Bảng Top 10 theo quý & theo tháng */
+.quarterTable,
+.compactTable {
+  table-layout: fixed;
+  width: 100%;
 }
 
-.legendDot {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin-right: 8px;
-  border-radius: 50%;
+.quarterTable th {
+  white-space: nowrap;
+}
+
+.quarterTable th,
+.quarterTable td {
+  padding: 8px 6px;
+  font-size: 12px;
   vertical-align: middle;
+  box-sizing: border-box;
 }
 
-.hbarList {
+.compactTable th,
+.compactTable td {
+  padding: 9px 10px;
+  font-size: 12.5px;
+  vertical-align: middle;
+  box-sizing: border-box;
+}
+
+.quarterTable th:first-child,
+.quarterTable td:first-child,
+.compactTable th:first-child,
+.compactTable td:first-child {
+  text-align: left;
+}
+
+.quarterTable th.num,
+.quarterTable td.num,
+.compactTable th.num,
+.compactTable td.num {
+  text-align: right;
+}
+
+.quarterTable .rankProductCell,
+.compactTable .rankProductCell {
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+}
+
+.quarterTable .rankBadge,
+.compactTable .rankBadge {
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+}
+
+.quarterBestCell {
+  background: #f2fbf0;
+}
+
+.quarterCellValue {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  align-items: flex-end;
+  gap: 2px;
 }
 
-.hbarRow {
-  display: grid;
-  grid-template-columns: minmax(0, 42%) minmax(0, 1fr) auto;
+.thButton {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 5px;
+  margin-right: -5px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.thButton:hover:not(:disabled) {
+  border-color: #b7dcae;
+  background: #f3faf1;
+}
+
+.thButton:disabled {
+  color: #a3ad9e;
+  cursor: not-allowed;
+}
+
+.thButtonActive {
+  border-color: #14a800;
+  background: #eaf7e6;
+  color: #118a00;
+}
+
+/* ===== 4. Biểu đồ SVG, chú thích, tooltip & thẻ ghim ===== */
+.barChartStack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.chartWrap {
+  position: relative;
+}
+
+.chartSvg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.chartSvg rect:focus {
+  outline: none;
+}
+
+.chartSvg rect:focus-visible {
+  outline: 2px solid #14a800;
+  outline-offset: -2px;
+}
+
+.chartValue {
+  fill: #253320;
+  font-size: 11px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.chartTick {
+  fill: #788771;
+  font-size: 11px;
+}
+
+.groupedLegend {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  font-size: 12.5px;
+  font-size: 12px;
+  color: #3f4e39;
 }
 
-.hbarLabel {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: #253320;
+.groupedLegendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f4f7f2;
+  border: 1px solid #e5ece1;
   font-weight: 600;
 }
 
-.hbarTrack {
-  height: 14px;
-  border-radius: 999px;
-  background: #eef2ec;
-  overflow: hidden;
-}
-
-.hbarFill {
-  height: 100%;
-  border-radius: 999px;
-  transition: width 0.25s ease;
-}
-
-.hbarValue {
-  min-width: 72px;
-  text-align: right;
-  font-weight: 700;
-  color: #1f2a1c;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.stackTrack {
-  display: flex;
-  height: 16px;
-  border-radius: 999px;
-  background: #eef2ec;
-  overflow: hidden;
-}
-
-.stackSegment {
-  min-width: 3px;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  cursor: pointer;
-  transition: width 0.25s ease, opacity 0.2s ease;
-}
-
-.stackSegment + .stackSegment {
-  border-left: 1px solid #fff;
+.groupedLegendDot {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  flex-shrink: 0;
 }
 
 .quarterLegendBtn {
@@ -1507,13 +785,6 @@ th.truncate {
   color: #118a00;
 }
 
-.quarterResetChip {
-  margin-left: auto;
-  border-color: #14a800;
-  background: #eef8eb;
-  color: #118a00;
-}
-
 .productColorDot {
   display: inline-block;
   width: 8px;
@@ -1532,83 +803,84 @@ th.truncate {
   fill: #14a800;
 }
 
-.hbarLabelBtn {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-weight: 600;
-  color: #253320;
-  text-align: left;
+.chartTooltip {
+  position: absolute;
+  top: 4px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 196px;
+  max-width: min(300px, calc(100% - 16px));
+  padding: 9px 11px;
+  border: 1px solid #d5e5d0;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 97%);
+  backdrop-filter: blur(4px);
+  box-shadow: 0 8px 24px rgb(15 35 12 / 14%);
+  color: #4d5b47;
+  font-size: 12px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.tooltipTitle {
+  display: block;
+  margin-bottom: 2px;
+  color: #1f2a1c;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: pointer;
 }
 
-.hbarLabelBtn:hover,
-.hbarLabelBtn:focus-visible {
-  color: #118a00;
-  text-decoration: underline;
-  outline: none;
-}
-
-.quarterTable,
-.compactTable {
-  table-layout: fixed;
-  width: 100%;
-}
-
-.quarterTable th,
-.quarterTable td {
-  padding: 8px 6px;
-  font-size: 12px;
-  vertical-align: middle;
-  box-sizing: border-box;
-}
-
-.compactTable th,
-.compactTable td {
-  padding: 9px 10px;
-  font-size: 12.5px;
-  vertical-align: middle;
-  box-sizing: border-box;
-}
-
-.quarterTable th:first-child,
-.quarterTable td:first-child,
-.compactTable th:first-child,
-.compactTable td:first-child {
-  text-align: left;
-}
-
-.quarterTable th.num,
-.quarterTable td.num,
-.compactTable th.num,
-.compactTable td.num {
-  text-align: right;
-}
-
-.quarterTable .rankProductCell,
-.compactTable .rankProductCell {
-  min-width: 0;
+.tooltipRow {
+  display: flex;
   align-items: center;
-  gap: 7px;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 6px;
+  margin: 0 -6px;
+  border-radius: 5px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
-.quarterTable .rankBadge,
-.compactTable .rankBadge {
-  width: 22px;
-  height: 22px;
-  font-size: 11px;
+.tooltipRow b {
+  color: #1f2a1c;
+  font-weight: 700;
 }
 
-.quarterTable .legendDot {
-  width: 7px;
-  height: 7px;
-  margin-right: 4px;
+.tooltipRowActive {
+  background: #eaf7e6;
+  color: #118a00;
+  font-weight: 700;
 }
 
+.tooltipRowActive b {
+  color: #118a00;
+}
+
+.tooltipTotal {
+  margin-top: 2px;
+  padding-top: 4px;
+  border-top: 1px solid #e6ede3;
+  color: #1f2a1c;
+  font-weight: 600;
+}
+
+.chartTooltip strong {
+  color: #1f2a1c;
+  font-size: 13px;
+}
+
+.chartTooltip b {
+  color: #1f2a1c;
+  white-space: nowrap;
+}
+
+/* Thẻ chi tiết khi người dùng ghim cột / dòng */
 .chartSelectionCard {
   padding: 12px 14px;
   border: 1px solid #d5e7cf;
@@ -1617,6 +889,24 @@ th.truncate {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.chartSelectionPinned {
+  border-color: #14a800;
+  background: #f1faee;
+  box-shadow: 0 0 0 2px rgb(20 168 0 / 10%);
+}
+
+.pinnedBadge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #14a800;
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  vertical-align: middle;
 }
 
 .chartSelectionHead {
@@ -1678,412 +968,36 @@ th.truncate {
   background: #eef8eb !important;
 }
 
-@media (max-width: 720px) {
-  .chartSelectionGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.thButton {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 5px;
-  margin-right: -5px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-weight: 700;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.thButton:hover:not(:disabled) {
-  border-color: #b7dcae;
-  background: #f3faf1;
-}
-
-.thButton:disabled {
-  color: #a3ad9e;
-  cursor: not-allowed;
-}
-
-.thButtonActive {
-  border-color: #14a800;
-  background: #eaf7e6;
-  color: #118a00;
-}
-
-@media (max-width: 1200px) {
-  .pairRowWide {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 1100px) {
-  .pairRow {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.scopeChip button {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  margin-left: 6px;
-  padding: 2px 8px;
-  border: 1px solid #b7dcae;
-  border-radius: 999px;
-  background: #fff;
-  color: #118a00;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.quarterZoneBars {
-  height: 168px;
+.chartDetailGrid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: end;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
   gap: 8px;
-  padding: 20px 6px 0;
-  border-bottom: 1.5px solid #d5e0d0;
-  background-image: linear-gradient(to top, rgb(213 224 208 / 38%) 1px, transparent 1px);
-  background-size: 100% 36px;
 }
 
-.quarterBarCol {
-  height: 100%;
+.chartDetailGrid > div {
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
-
-.quarterBarVal {
-  font-size: 10.5px;
-  font-weight: 700;
-  color: #2f3e2a;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
-}
-
-.quarterBarFill {
-  width: 100%;
-  max-width: 24px;
-  border-radius: 6px 6px 0 0;
-  box-shadow: 0 2px 6px rgb(0 0 0 / 10%);
-  transition: height 0.28s cubic-bezier(0.22, 0.8, 0.3, 1);
-}
-
-.quarterZoneLabel {
-  text-align: center;
-  font-size: 13px;
-  font-weight: 800;
-  color: #1d281a;
-}
-
-.quarterZoneSub {
-  text-align: center;
-  font-size: 11px;
-  color: #64745d;
-  font-variant-numeric: tabular-nums;
-}
-
-@media (max-width: 700px) {
-  .groupedChartGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.splitLeft,
-.splitRight {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  min-width: 0;
-}
-
-/* Ranking / Leaderboard styles for Top Products */
-.rankBadge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
-  font-size: 12px;
-  font-weight: 800;
-  flex-shrink: 0;
-  background: #f1f5f0;
-  color: #4d5b47;
-  border: 1px solid #e3e9e0;
-}
-
-.rank1 {
-  background: #fef3c7;
-  color: #b45309;
-  border-color: #fde68a;
-}
-
-.rank2 {
-  background: #e2e8f0;
-  color: #334155;
-  border-color: #cbd5e1;
-}
-
-.rank3 {
-  background: #ffedd5;
-  color: #c2410c;
-  border-color: #fed7aa;
-}
-
-.rankProductCell {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  min-width: 200px;
-}
-
-.rankProductInfo {
-  flex: 1;
-  min-width: 0;
-}
-
-.rankBarTrack {
-  width: 100%;
-  height: 6px;
-  margin-top: 6px;
-  border-radius: 999px;
-  background: #edf2ea;
-  overflow: hidden;
-}
-
-.rankBarFill {
-  height: 100%;
-  border-radius: 999px;
-  transition: width 0.25s ease;
-}
-
-.quarterPanelStack {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.metricsGrid2 {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.sectionHeaderBar {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin: 8px 0 12px;
-}
-
-.sectionHeaderBar .sectionTitle {
-  margin: 0;
-}
-
-.topProductsControls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 14px;
-}
-
-.yearSelect {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  color: #354332;
-}
-
-.yearSelect select,
-.inlineSelect select {
-  height: 36px;
-  padding: 0 10px;
-  border: 1px solid #d9e1d5;
+  gap: 2px;
+  padding: 7px 10px;
+  border: 1px solid #e4ece0;
   border-radius: 8px;
   background: #fff;
-  color: #253320;
-  font: inherit;
-  font-size: 13px;
+  min-width: 0;
 }
 
-.inlineSelect {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  color: #354332;
-}
-
-.inlineSelect select {
-  max-width: 320px;
-}
-
-/* Quarterly 4-column comparison */
-.quarterWrap {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.quarterTableBar {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-}
-
-.quarterTableTitle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  color: #1f2a1c;
-}
-
-.quarterTable th {
-  white-space: nowrap;
-}
-
-.quarterRowSelected td {
-  background: #eef7ea;
-}
-
-.quarterBestCell {
-  background: #f2fbf0;
-}
-
-.quarterCellValue {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-}
-
-.quarterMoneyStrong {
-  font-weight: 700;
-  color: #1f2a1c;
-  font-size: 13px;
-}
-
-.productQuarterPanel {
-  padding: 16px;
-  border: 1px solid #d9e7d4;
-  border-radius: 12px;
-  background: #fafcf9;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.productQuarterPanel .splitStatsChart {
-  margin-bottom: 0;
-}
-
-.productQuarterHeader {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-}
-
-.productQuarterControls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-
-.quarterCardsGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.quarterMiniCard {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 12px;
-  border: 1px solid #e1e7de;
-  border-radius: 10px;
-  background: #fff;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
-}
-
-.quarterMiniCard:hover {
-  border-color: #14a800;
-  background: #f6faf3;
-}
-
-.quarterMiniCardBest {
-  border-color: #93d685;
-  background: #f2fbf0;
-}
-
-.quarterMiniHead {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
+.chartDetailGrid span {
+  font-size: 11px;
   color: #5d6c55;
   font-weight: 600;
 }
 
-.quarterMiniCard strong {
-  font-size: 15px;
+.chartDetailGrid strong {
+  font-size: 13px;
   color: #1f2a1c;
-}
-
-.quarterMiniCard small {
-  font-size: 11.5px;
-  color: #6a7963;
-}
-
-.bestTag {
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: #14a800;
-  color: #fff;
-  font-size: 10.5px;
-  font-weight: 700;
-}
-
-.singleQuarterFocus {
-  padding: 14px;
-  border: 1px solid #cce6c5;
-  border-radius: 10px;
-  background: #fff;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .singleQuarterStats {
@@ -2113,64 +1027,32 @@ th.truncate {
   font-variant-numeric: tabular-nums;
 }
 
-.linkBtn {
-  border: 0;
-  background: none;
-  padding: 0;
-  color: #14a800;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  text-decoration: underline;
-}
-
-.quarterSummaryStrip {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 11px 14px;
-  border-radius: 10px;
-  border: 1px solid #dfeadb;
-  background: #f2f8ef;
-  font-size: 12.5px;
-  color: #354332;
-  font-variant-numeric: tabular-nums;
-}
-
-.subChartTitle {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  font-size: 14px;
-  color: #1f2a1c;
-}
-
-.compactPieCard {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.pieGrid2 {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-
+/* ===== Responsive ===== */
 @media (max-width: 1100px) {
-  .splitStatsChart {
+  .overviewKpiGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .overviewSplit,
+  .pairRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .chartSelectionGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .overviewKpiGrid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 600px) {
-  .metricsGrid2,
-  .quarterCardsGrid,
-  .singleQuarterStats,
-  .pieGrid2 {
+  .singleQuarterStats {
     grid-template-columns: minmax(0, 1fr);
   }
 }
