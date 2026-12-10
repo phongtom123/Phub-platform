@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import styles from "./product-insights.module.css";
+import { clampTooltipPercent, niceStep, roundedBarPath, useChartWidth } from "./chart-utils";
 import {
   compactVND,
   fetchProductSales,
@@ -14,46 +14,58 @@ import {
   type ProductSalesItem,
   type ProductSalesReport,
 } from "./product-insights-data";
+import styles from "./product-insights.module.css";
 
 export type QuarterNumber = 1 | 2 | 3 | 4;
 export const QUARTERS: QuarterNumber[] = [1, 2, 3, 4];
-export const QUARTER_COLORS: Record<QuarterNumber, string> = { 1: "#3b82f6", 2: "#10b981", 3: "#f59e0b", 4: "#8b5cf6" };
+export const QUARTER_COLORS: Record<QuarterNumber, string> = {
+  1: "#3b82f6",
+  2: "#10b981",
+  3: "#f59e0b",
+  4: "#8b5cf6",
+};
 export const PRODUCT_COLORS = [
-  "#14a800",
-  "#2563eb",
-  "#f59e0b",
-  "#8b5cf6",
-  "#ec4899",
-  "#06b6d4",
-  "#f97316",
-  "#10b981",
-  "#6366f1",
-  "#64748b",
+  "#14a800", "#2563eb", "#f59e0b", "#8b5cf6", "#ec4899",
+  "#06b6d4", "#f97316", "#10b981", "#6366f1", "#64748b",
 ] as const;
 
 export type QuarterCell = { quantity: number; revenue: number };
 export type ProductQuarterRow = { product: ProductSalesItem; cells: QuarterCell[]; total: QuarterCell; loaded: boolean };
 
-/** Whole-store quarter totals from the invoice timeline (every non-cancelled order). */
+/** Tổng số lượng và doanh thu toàn cửa hàng theo 4 quý từ timeline hóa đơn. */
 export function storeQuarterTotals(timeline: InvoiceTimelinePoint[], year: number): QuarterCell[] {
-  return fourQuarterSlots(timeline, year).map(slot => ({ quantity: slot.data?.items_sold ?? 0, revenue: Number(slot.data?.pre_tax ?? 0) }));
+  return fourQuarterSlots(timeline, year).map(slot => ({
+    quantity: slot.data?.items_sold ?? 0,
+    revenue: Number(slot.data?.pre_tax ?? 0),
+  }));
 }
 
 export const quarterStarted = (year: number, quarter: QuarterNumber) => quarterRange(year, quarter) !== null;
 
-/** Quarterly sales of each product of the year's top list, one request per product (at most 10). */
+/**
+ * Gọi song song API `product-sales` theo quý cho từng sản phẩm trong Top 10 của năm.
+ * Dùng `key` để không hiển thị nhầm dữ liệu cũ khi đổi năm.
+ */
 export function useProductQuarterSales(products: ProductSalesItem[], year: number) {
   const [revision, setRevision] = useState(0);
   const range = useMemo(() => yearRange(year), [year]);
   const key = `${year}:${products.map(p => p.sku).join(",")}:${revision}`;
-  const [state, setState] = useState<{ key: string; reports: Record<string, ProductSalesReport>; failed: number }>({ key: "", reports: {}, failed: 0 });
+  const [state, setState] = useState<{ key: string; reports: Record<string, ProductSalesReport>; failed: number }>({
+    key: "",
+    reports: {},
+    failed: 0,
+  });
 
   useEffect(() => {
     if (products.length === 0) return;
     const controller = new AbortController();
-    Promise.all(products.map(p =>
-      fetchProductSales(p.sku, "quarter", range, controller.signal).then(report => [p.sku, report] as const).catch(() => [p.sku, null] as const),
-    )).then(entries => {
+    Promise.all(
+      products.map(p =>
+        fetchProductSales(p.sku, "quarter", range, controller.signal)
+          .then(report => [p.sku, report] as const)
+          .catch(() => [p.sku, null] as const),
+      ),
+    ).then(entries => {
       if (controller.signal.aborted) return;
       const reports: Record<string, ProductSalesReport> = {};
       let failed = 0;
@@ -64,12 +76,13 @@ export function useProductQuarterSales(products: ProductSalesItem[], year: numbe
       setState({ key, reports, failed });
     });
     return () => controller.abort();
-    // `key` encodes the products, year and refresh revision.
+    // `key` đã mã hóa đủ products, year và revision.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  const refresh = useCallback(() => setRevision(value => value + 1), []);
+  const refresh = useCallback(() => setRevision(v => v + 1), []);
   const settled = state.key === key;
+
   const rows: ProductQuarterRow[] = products.map(product => {
     const report = settled ? state.reports[product.sku] : undefined;
     const cells = fourQuarterSlots(report?.timeline ?? [], year).map(slot => ({
@@ -79,26 +92,22 @@ export function useProductQuarterSales(products: ProductSalesItem[], year: numbe
     return {
       product,
       cells,
-      total: { quantity: cells.reduce((s, c) => s + c.quantity, 0), revenue: cells.reduce((s, c) => s + c.revenue, 0) },
+      total: {
+        quantity: cells.reduce((sum, c) => sum + c.quantity, 0),
+        revenue: cells.reduce((sum, c) => sum + c.revenue, 0),
+      },
       loaded: Boolean(report),
     };
   });
+
   return { rows, loading: products.length > 0 && !settled, failed: settled ? state.failed : 0, refresh };
 }
 
-function niceStep(raw: number, integer: boolean) {
-  if (raw <= 0) return 1;
-  const power = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map(m => m * power).find(candidate => candidate >= raw) ?? 10 * power;
-  return integer ? Math.max(1, Math.ceil(step)) : step;
-}
-
 /**
- * Grouped vertical bar chart: 4 quarter clusters (Quý 1–Quý 4),
- * each containing up to 10 sub-bars for the top-10 products (#1–#10).
- * - Hover any sub-bar (or #1–#10 chip) to preview a floating tooltip and trace that product across all 4 quarters.
- * - Click any sub-bar (or #1–#10 chip) to pin it, highlight its table row, and reveal the detail panel below.
- * - Click a quarter label (Quý 1–Quý 4) to zoom into that quarter's 10 bars (click again to return to 4 quarters).
+ * Biểu đồ cột nhóm 4 quý × Top 10 sản phẩm (#1–#10):
+ * - Rê chuột lên cột hoặc chip #1–#10 để theo dõi 1 sản phẩm qua cả 4 quý.
+ * - Bấm cột / chip để ghim và mở bảng chi tiết 4 quý bên dưới.
+ * - Bấm nút Quý 1–4 để phóng to riêng quý đó.
  */
 export function ProductQuarterChart({ rows, metric, selected, year, loading, pinnedSku, onPinSku, onSelect }: {
   rows: ProductQuarterRow[];
@@ -113,33 +122,28 @@ export function ProductQuarterChart({ rows, metric, selected, year, loading, pin
   const [hoveredBar, setHoveredBar] = useState<{ quarter: QuarterNumber; productIndex: number; x: number } | null>(null);
   const [hoveredChip, setHoveredChip] = useState<number | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(520);
-
-  useEffect(() => {
-    const element = wrap.current;
-    if (!element || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.max(300, Math.round(entry.contentRect.width))));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
+  const width = useChartWidth(wrap, 520, 300);
 
   if (rows.length === 0) return <p className={styles.empty}>Chưa có sản phẩm bán ra trong năm {year}.</p>;
 
-  const value = (cell: QuarterCell) => (metric === "quantity" ? cell.quantity : cell.revenue);
-  const tick = (amount: number) => (metric === "quantity" ? formatNumber(amount) : compactVND(amount));
-  const valueLabel = (amount: number) => (metric === "quantity" ? formatNumber(amount) : compactVND(Math.round(amount / 1e5) * 1e5));
-  const fullText = (amount: number) => (metric === "quantity" ? `${formatNumber(amount)} SP` : formatVND(amount));
-  const productColor = (index: number) => PRODUCT_COLORS[index % PRODUCT_COLORS.length];
+  const cellValue = (cell: QuarterCell) => (metric === "quantity" ? cell.quantity : cell.revenue);
+  const formatTick = (amount: number) => (metric === "quantity" ? formatNumber(amount) : compactVND(amount));
+  const formatBarValue = (amount: number) =>
+    metric === "quantity" ? formatNumber(amount) : compactVND(Math.round(amount / 1e5) * 1e5);
+  const formatFull = (amount: number) => (metric === "quantity" ? `${formatNumber(amount)} SP` : formatVND(amount));
+  const colorOf = (index: number) => PRODUCT_COLORS[index % PRODUCT_COLORS.length];
 
   const visibleQuarters: QuarterNumber[] = selected ? [selected] : QUARTERS;
   const isZoomed = visibleQuarters.length === 1;
 
-  const allValues = visibleQuarters.flatMap(q => rows.map(row => value(row.cells[q - 1])));
+  // Tính thang đo trục tung (Y) theo các quý đang hiển thị.
+  const allValues = visibleQuarters.flatMap(q => rows.map(row => cellValue(row.cells[q - 1])));
   const max = Math.max(0, ...allValues);
   const step = niceStep(max / 4, metric === "quantity");
   const top = Math.max(step, Math.ceil(max / step) * step);
-  const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, index) => index * step);
+  const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step);
 
+  // Thông số bố cục SVG cho chế độ 4 quý hoặc phóng to 1 quý.
   const height = isZoomed ? 286 : 276;
   const left = 54, right = 10, upper = 24, bottom = isZoomed ? 232 : 236;
   const plotHeight = bottom - upper;
@@ -156,17 +160,12 @@ export function ProductQuarterChart({ rows, metric, selected, year, loading, pin
   const barsSpan = barWidth * count + barGap * Math.max(0, count - 1);
 
   const pinnedIndex = pinnedSku ? rows.findIndex(r => r.product.sku === pinnedSku) : -1;
-  const isPinned = pinnedIndex >= 0;
-  const pinnedRow = isPinned ? rows[pinnedIndex] : null;
-  const activeProductIdx = hoveredBar?.productIndex ?? hoveredChip ?? (isPinned ? pinnedIndex : null);
+  const pinnedRow = pinnedIndex >= 0 ? rows[pinnedIndex] : null;
+  const activeProductIdx = hoveredBar?.productIndex ?? hoveredChip ?? (pinnedRow ? pinnedIndex : null);
 
-  const tooltipRow = hoveredBar
-    ? rows[hoveredBar.productIndex] ?? null
-    : hoveredChip !== null
-    ? rows[hoveredChip] ?? null
-    : null;
   const tooltipProductIdx = hoveredBar?.productIndex ?? hoveredChip;
-  const tooltipPct = hoveredBar ? Math.max(0, Math.min(100, (hoveredBar.x / width) * 100)) : 50;
+  const tooltipRow = tooltipProductIdx !== null ? rows[tooltipProductIdx] ?? null : null;
+  const tooltipPct = hoveredBar ? clampTooltipPercent(hoveredBar.x, width) : 50;
 
   const togglePin = (sku: string) => {
     const next = pinnedSku === sku ? null : sku;
@@ -179,6 +178,7 @@ export function ProductQuarterChart({ rows, metric, selected, year, loading, pin
 
   return (
     <>
+      {/* Nút chuyển nhanh Cả năm / Quý 1–4 */}
       <div className={styles.groupedLegend} role="group" aria-label="Chọn cả năm hoặc quý trên biểu đồ">
         <button
           type="button"
@@ -199,7 +199,7 @@ export function ProductQuarterChart({ rows, metric, selected, year, loading, pin
               aria-pressed={isSelected}
               className={`${styles.groupedLegendItem} ${styles.quarterLegendBtn} ${isSelected ? styles.quarterLegendActive : ""}`}
               style={selected !== null && !isSelected ? { opacity: 0.55 } : undefined}
-              title={started ? `Chỉ xem Quý ${q}/${year} trên biểu đồ mục 1` : `Quý ${q}/${year} chưa bắt đầu`}
+              title={started ? `Chỉ xem Quý ${q}/${year}` : `Quý ${q}/${year} chưa bắt đầu`}
               onClick={() => onSelect(isSelected ? null : q)}
             >
               Quý {q}
@@ -208,9 +208,10 @@ export function ProductQuarterChart({ rows, metric, selected, year, loading, pin
         })}
       </div>
 
+      {/* Chú thích màu #1–#10 */}
       <div className={styles.productChipRow} role="group" aria-label="Chú thích màu top 10 sản phẩm">
         {rows.map((row, idx) => {
-          const isChipPinned = isPinned && pinnedIndex === idx;
+          const isChipPinned = pinnedRow !== null && pinnedIndex === idx;
           const isChipActive = activeProductIdx === idx;
           return (
             <button
@@ -223,7 +224,7 @@ export function ProductQuarterChart({ rows, metric, selected, year, loading, pin
               onMouseLeave={() => setHoveredChip(null)}
               onClick={() => togglePin(row.product.sku)}
             >
-              <span className={styles.productColorDot} style={{ backgroundColor: productColor(idx) }} />
+              <span className={styles.productColorDot} style={{ backgroundColor: colorOf(idx) }} />
               <span>#{idx + 1}</span>
             </button>
           );
@@ -238,13 +239,15 @@ export function ProductQuarterChart({ rows, metric, selected, year, loading, pin
           aria-label={`Biểu đồ cột dọc 4 quý và top ${rows.length} sản phẩm năm ${year}`}
           onMouseLeave={() => setHoveredBar(null)}
         >
+          {/* Trục tung & đường lưới */}
           {ticks.map(val => (
             <g key={val}>
               <line x1={left} x2={width - right} y1={y(val)} y2={y(val)} stroke="#e5e9e2" strokeDasharray={val === 0 ? undefined : "4 5"} />
-              <text x={left - 8} y={y(val) + 4} textAnchor="end" className={styles.chartTick}>{tick(val)}</text>
+              <text x={left - 8} y={y(val) + 4} textAnchor="end" className={styles.chartTick}>{formatTick(val)}</text>
             </g>
           ))}
 
+          {/* Cụm cột cho từng quý */}
           {visibleQuarters.map((q, qIdx) => {
             const slotLeft = left + slot * qIdx;
             const slotCenter = slotLeft + slot / 2;
@@ -255,7 +258,6 @@ export function ProductQuarterChart({ rows, metric, selected, year, loading, pin
 
             return (
               <g key={q}>
-                {/* Subtle quarter column container */}
                 <rect
                   x={clusterX}
                   y={upper - 4}
@@ -267,39 +269,37 @@ export function ProductQuarterChart({ rows, metric, selected, year, loading, pin
                   strokeWidth={1}
                 />
 
-                {/* 10 sub-bars for products #1..#10 inside this quarter */}
                 {!loading && rows.map((row, pIdx) => {
-                  const cell = row.cells[q - 1];
-                  const val = value(cell);
+                  const val = cellValue(row.cells[q - 1]);
                   const bx = barsStartX + pIdx * (barWidth + barGap);
                   const barH = val > 0 ? Math.max(3, (val / top) * plotHeight) : 0;
                   const by = bottom - barH;
-                  const r = Math.min(3, barWidth / 2, barH);
-                  const isThisBarHovered = hoveredBar?.quarter === q && hoveredBar.productIndex === pIdx;
-                  const isThisProductPinned = isPinned && pinnedIndex === pIdx;
-                  const isThisProductFocused = activeProductIdx === pIdx;
-                  const opacity = activeProductIdx === null ? 1 : isThisProductFocused ? 1 : 0.2;
-                  const color = productColor(pIdx);
+                  const isBarHovered = hoveredBar?.quarter === q && hoveredBar.productIndex === pIdx;
+                  const isProductPinned = pinnedRow !== null && pinnedIndex === pIdx;
+                  const isProductFocused = activeProductIdx === pIdx;
+                  const opacity = activeProductIdx === null ? 1 : isProductFocused ? 1 : 0.2;
+                  const color = colorOf(pIdx);
 
                   return (
                     <g key={row.product.sku}>
-                      {(isThisBarHovered || isThisProductPinned) && (
+                      {(isBarHovered || isProductPinned) && (
                         <rect
                           x={bx - 1.5}
                           y={upper}
                           width={barWidth + 3}
                           height={plotHeight}
                           rx={3}
-                          fill={isThisProductPinned ? "rgb(20 168 0 / 10%)" : "rgb(20 168 0 / 7%)"}
+                          fill={isProductPinned ? "rgb(20 168 0 / 10%)" : "rgb(20 168 0 / 7%)"}
                         />
                       )}
+
                       {val > 0 ? (
                         <path
-                          d={`M${bx},${bottom} V${by + r} Q${bx},${by} ${bx + r},${by} H${bx + barWidth - r} Q${bx + barWidth},${by} ${bx + barWidth},${by + r} V${bottom} Z`}
+                          d={roundedBarPath(bx, by, bottom, barWidth, 3, true)}
                           fill={color}
                           fillOpacity={opacity}
-                          stroke={isThisBarHovered || isThisProductPinned ? "#192616" : undefined}
-                          strokeWidth={isThisBarHovered || isThisProductPinned ? 1.2 : 0}
+                          stroke={isBarHovered || isProductPinned ? "#192616" : undefined}
+                          strokeWidth={isBarHovered || isProductPinned ? 1.2 : 0}
                         />
                       ) : (
                         <rect
@@ -308,14 +308,14 @@ export function ProductQuarterChart({ rows, metric, selected, year, loading, pin
                           width={barWidth}
                           height={2}
                           rx={1}
-                          fill={isThisProductFocused ? color : "#dde5da"}
-                          fillOpacity={isThisProductFocused ? 0.55 : opacity}
+                          fill={isProductFocused ? color : "#dde5da"}
+                          fillOpacity={isProductFocused ? 0.55 : opacity}
                         />
                       )}
 
-                      {isZoomed && val > 0 && valueLabel(val).length * 6.2 <= barWidth + barGap && (
+                      {isZoomed && val > 0 && formatBarValue(val).length * 6.2 <= barWidth + barGap && (
                         <text x={bx + barWidth / 2} y={Math.max(14, by - 5)} textAnchor="middle" className={styles.chartValue}>
-                          {valueLabel(val)}
+                          {formatBarValue(val)}
                         </text>
                       )}
 
@@ -325,7 +325,7 @@ export function ProductQuarterChart({ rows, metric, selected, year, loading, pin
                           y={bottom + 16}
                           textAnchor="middle"
                           className={styles.chartTick}
-                          style={isThisProductPinned ? { fill: "#118a00", fontWeight: 800 } : undefined}
+                          style={isProductPinned ? { fill: "#118a00", fontWeight: 800 } : undefined}
                         >
                           #{pIdx + 1}
                         </text>
@@ -339,7 +339,7 @@ export function ProductQuarterChart({ rows, metric, selected, year, loading, pin
                         fill="transparent"
                         tabIndex={0}
                         style={{ cursor: "pointer" }}
-                        aria-label={`Quý ${q}/${year} · #${pIdx + 1} ${row.product.name}: ${fullText(val)}`}
+                        aria-label={`Quý ${q}/${year} · #${pIdx + 1} ${row.product.name}: ${formatFull(val)}`}
                         onMouseEnter={() => setHoveredBar({ quarter: q, productIndex: pIdx, x: bx + barWidth / 2 })}
                         onFocus={() => setHoveredBar({ quarter: q, productIndex: pIdx, x: bx + barWidth / 2 })}
                         onBlur={() => setHoveredBar(null)}
@@ -358,7 +358,6 @@ export function ProductQuarterChart({ rows, metric, selected, year, loading, pin
                   );
                 })}
 
-                {/* Clickable Quarter X-axis label */}
                 <text
                   x={slotCenter}
                   y={height - 10}
@@ -378,13 +377,10 @@ export function ProductQuarterChart({ rows, metric, selected, year, loading, pin
           <div
             className={styles.chartTooltip}
             role="status"
-            style={{
-              left: `${tooltipPct}%`,
-              transform: `translateX(-${tooltipPct}%)`,
-            }}
+            style={{ left: `${tooltipPct}%`, transform: `translateX(-${tooltipPct}%)` }}
           >
             <strong className={styles.tooltipTitle} title={`#${tooltipProductIdx + 1} · ${tooltipRow.product.name}`}>
-              <i className={styles.legendDot} style={{ backgroundColor: productColor(tooltipProductIdx) }} />
+              <i className={styles.legendDot} style={{ backgroundColor: colorOf(tooltipProductIdx) }} />
               #{tooltipProductIdx + 1} · {tooltipRow.product.name}
             </strong>
             {loading ? (
@@ -418,11 +414,12 @@ export function ProductQuarterChart({ rows, metric, selected, year, loading, pin
         )}
       </div>
 
+      {/* Thẻ chi tiết khi người dùng ghim một sản phẩm */}
       {pinnedRow && (
         <div className={`${styles.chartSelectionCard} ${styles.chartSelectionPinned}`} role="status">
           <div className={styles.chartSelectionHead}>
             <div>
-              <span className={styles.productColorDot} style={{ backgroundColor: productColor(pinnedIndex), marginRight: 6 }} />
+              <span className={styles.productColorDot} style={{ backgroundColor: colorOf(pinnedIndex), marginRight: 6 }} />
               <strong>#{pinnedIndex + 1} · {pinnedRow.product.name}</strong>
               <small className={styles.muted}> ({pinnedRow.product.sku})</small>
               <span className={styles.pinnedBadge}>Đang ghim</span>
