@@ -1,4 +1,6 @@
 """Product & invoice statistics (fixtures only, no database)."""
+from collections import Counter
+from copy import deepcopy
 from datetime import date
 
 import pytest
@@ -587,3 +589,59 @@ def test_financial_overview_guards(make_client):
     assert staff_client.get(FINANCIAL_ENDPOINT).status_code == 403
     admin_client, _ = make_client()
     assert admin_client.get(f"{FINANCIAL_ENDPOINT}?start=2026-07-11").status_code == 422
+
+
+def test_financial_overview_reuses_reads_and_keeps_sources_unchanged(make_client):
+    class TrackingRepository(FakeRepository):
+        def employees(self):
+            self.calls.append(("employees",))
+            return super().employees()
+
+        def customers(self):
+            self.calls.append(("customers",))
+            return super().customers()
+
+    repo = TrackingRepository()
+    repo._invoices[1]["order"].update(ma_nhan_vien="NV2", ma_kh="KH1")
+    sources = (repo._invoices, repo._receipts, repo._employees, repo._customers, repo._lines, repo._payments)
+    original = deepcopy(sources)
+    client, _ = make_client(repo=repo)
+
+    response = client.get(f"{FINANCIAL_ENDPOINT}?start=2026-05-15&end=2026-05-15")
+    assert response.status_code == 200
+    data = response.json()
+    assert Counter(call[0] for call in repo.calls) == {
+        "invoices": 1, "confirmed_receipts": 1, "employees": 1, "customers": 1,
+    }
+    assert sources == original
+    # The selected day is inclusive; people use the period, yearly totals remain all-time.
+    assert data["totals"]["invoice_count"] == 3
+    assert data["totals"]["receipt_count"] == 2
+    assert len(data["by_employee"]) == len(data["by_customer"]) == 1
+    employee, customer = data["by_employee"][0], data["by_customer"][0]
+    assert employee["employee_id"] == "NV2" and employee["name"] == "Trần Thị B"
+    assert customer["customer_id"] == "KH1" and customer["phone"] == "0901234567"
+    for row in (employee, customer):
+        assert row["invoice_count"] == row["items_sold"] == 1
+        assert row["pre_tax_amount"] == "7500000.00"
+        assert row["total_amount"] == "8250000.00"
+        assert row["collected_amount"] == "3000000.00"
+
+
+def test_financial_overview_without_transactions(make_client):
+    repo = FakeRepository()
+    repo._invoices = []
+    repo._receipts = []
+    client, _ = make_client(repo=repo)
+
+    response = client.get(FINANCIAL_ENDPOINT)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["totals"] == {
+        "total_income": "0.00", "invoiced_sales": "0.00", "product_sales": "0.00",
+        "total_expense": "0.00", "net_amount": "0.00", "invoice_count": 0, "receipt_count": 0,
+    }
+    assert data["yearly"] == [{
+        "year": 2026, **data["totals"], "quarters": ["0.00"] * 4,
+    }]
+    assert data["by_employee"] == data["by_customer"] == []

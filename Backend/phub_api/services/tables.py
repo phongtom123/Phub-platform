@@ -325,21 +325,30 @@ class TablesService:
     def update(self, name, key, body):
         access(name, self.user, write=True)
         keys = key_values(name, key)
-        existing = self.repository.detail(name, self.user, keys)
-        if not existing:
-            raise HTTPException(404, "Không tìm thấy dữ liệu.")
-        if name == "employees" and existing[0].get("loai_nhan_vien") != "NHAN_VIEN":
-            raise HTTPException(403, "Nhân viên không được thay đổi hồ sơ quản trị viên.")
-        if name == "customers" and existing[0].get("luu_tru_luc") is not None:
-            raise HTTPException(409, "Khôi phục hồ sơ khách hàng trước khi chỉnh sửa.")
+        existing = self._record_for_update(name, keys)
         data = read_payload(body, name, True)
+        self._validate_update(name, keys, existing, data)
+
+        rows = self.repository.update(name, keys, private_payload(data))
+        if not rows:
+            raise HTTPException(404, "Không tìm thấy dữ liệu.")
+        return {"data": clean(rows)}
+
+    def _record_for_update(self, name, keys):
+        rows = self.repository.detail(name, self.user, keys)
+        if not rows:
+            raise HTTPException(404, "Không tìm thấy dữ liệu.")
+        record = rows[0]
+        if name == "employees" and record.get("loai_nhan_vien") != "NHAN_VIEN":
+            raise HTTPException(403, "Nhân viên không được thay đổi hồ sơ quản trị viên.")
+        if name == "customers" and record.get("luu_tru_luc") is not None:
+            raise HTTPException(409, "Khôi phục hồ sơ khách hàng trước khi chỉnh sửa.")
+        return record
+
+    def _validate_update(self, name, keys, existing, data):
         if name == "employees" and keys == [self.user.employee_id]:
             if data.get("loai_nhan_vien", self.user.role) != self.user.role or data.get("trang_thai", 1) != 1:
                 raise HTTPException(409, "Không được vô hiệu hóa hoặc hạ quyền nhân viên đang đăng nhập.")
         if name == "promotions" and any(field in data for field in ["nguoi_tao", "ngay_tao"]):
             raise HTTPException(422, "Không được sửa người tạo hoặc ngày tạo.")
-        validate_combined(name, {**existing[0], **data}, self.user)
-        rows = self.repository.update(name, keys, private_payload(data))
-        if not rows:
-            raise HTTPException(404, "Không tìm thấy dữ liệu.")
-        return {"data": clean(rows)}
+        validate_combined(name, {**existing, **data}, self.user)
