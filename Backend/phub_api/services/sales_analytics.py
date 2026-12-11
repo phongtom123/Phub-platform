@@ -398,9 +398,35 @@ class SalesAnalyticsService:
         }
 
     def product_sales(self, sku: str, period: str = "month", start: date | None = None, end: date | None = None):
+        """Mục e: thống kê một sản phẩm theo kỳ, kèm tồn kho và kênh bán."""
         if self.actor.role != "ADMIN":
             raise HTTPException(403, "Chỉ quản trị viên mới có quyền xem thống kê sản phẩm và hóa đơn.")
         validate_report_dates(start, end)
+        product, sales, stock_rows, reservations = self._read_product_sales_data(sku, start, end)
+        if product is None and not sales:
+            raise HTTPException(404, "Không tìm thấy sản phẩm.")
+
+        warehouses = product_warehouse_stock(sku, stock_rows, reservations)
+        groups = group_product_sales(sales, warehouses, period)
+        category = (product or {}).get("category") or {}
+        return {
+            "sku": sku,
+            "name": (product or {}).get("ten_sp") or next((l.get("ten_sp_luc_ban") for l in sales if l.get("ten_sp_luc_ban")), sku),
+            "category_name": category.get("ten_loai_sp") or OTHER_CATEGORY[1],
+            "brand": (product or {}).get("thuong_hieu") or None,
+            "price": format_money(money(product.get("gia_ban_hien_tai"))) if product else None,
+            "status": product.get("trang_thai") if product else None,
+            "range": {"start": start, "end": end, "period_type": period},
+            "summary": product_sales_summary(groups, warehouses),
+            "timeline": product_sales_timeline(groups, period, start, end),
+            "channels": [{"key": key, "label": CHANNEL_LABELS.get(key, key or "Chưa xác định"), "quantity": c["quantity"],
+                          "revenue": format_money(c["revenue"])}
+                         for key, c in sorted(groups["channels"].items(), key=lambda kv: kv[1]["quantity"], reverse=True)],
+            "warehouses": sorted(warehouses.values(), key=lambda w: (-w["available_units"], -w["quantity_sold"], w["warehouse_id"])),
+        }
+
+    def _read_product_sales_data(self, sku, start, end):
+        """Đọc thông tin sản phẩm, dòng bán hàng, tồn kho và hàng đang giữ một lần."""
         reads = {
             "product": ANALYTICS_READS.submit(self.repository.product, sku),
             "sales": ANALYTICS_READS.submit(self.repository.product_sales, sku, start.isoformat() if start else None,
@@ -416,82 +442,7 @@ class SalesAnalyticsService:
         finally:
             for future in reads.values():
                 future.cancel()
-        if product is None and not sales:
-            raise HTTPException(404, "Không tìm thấy sản phẩm.")
-
-        # ---- Stock per active warehouse, same holding rule as checkout ----
-        warehouses: dict[int, dict] = {}
-        for row in stock_rows:
-            entry = stock_breakdown([row], reservations).get(sku, {"physical": 0, "held": 0, "available": 0})
-            warehouses[row["ma_kho"]] = {
-                "warehouse_id": row["ma_kho"], "name": (row.get("warehouse") or {}).get("ten_kho") or f"Kho #{row['ma_kho']}",
-                "physical_units": entry["physical"], "held_units": entry["held"], "available_units": entry["available"], "quantity_sold": 0,
-            }
-
-        # ---- Sales by period, channel and source warehouse ----
-        buckets: dict[str, dict] = {}
-        channels: dict[str, dict] = {}
-        orders: set = set()
-        quantity, revenue = 0, ZERO
-        first_sale = None
-        for line in sales:
-            order = line.get("order") or {}
-            issued = local_datetime((order.get("invoice") or {}).get("thoi_gian_lap"))
-            qty = int(line.get("so_luong") or 0)
-            amount = max(ZERO, qty * money(line.get("don_gia")) - money(line.get("giam_gia")) - money(line.get("giam_gia_voucher")))
-            quantity += qty
-            revenue += amount
-            orders.add(order.get("ma_donhang"))
-            channel = channels.setdefault(order.get("kenh_ban") or "", {"quantity": 0, "revenue": ZERO})
-            channel["quantity"] += qty
-            channel["revenue"] += amount
-            warehouse_id = line.get("ma_kho_xuat")
-            if warehouse_id is not None:
-                warehouses.setdefault(warehouse_id, {
-                    "warehouse_id": warehouse_id, "name": f"Kho #{warehouse_id} (không hoạt động)",
-                    "physical_units": 0, "held_units": 0, "available_units": 0, "quantity_sold": 0,
-                })["quantity_sold"] += qty
-            if issued is None:
-                continue
-            first_sale = min(first_sale, issued.date()) if first_sale else issued.date()
-            key, _ = period_bucket(issued, period)
-            bucket = buckets.setdefault(key, {"quantity": 0, "revenue": ZERO, "orders": set()})
-            bucket["quantity"] += qty
-            bucket["revenue"] += amount
-            bucket["orders"].add(order.get("ma_donhang"))
-
-        first = start or first_sale
-        timeline = []
-        if first is not None:
-            for key, label in continuous_periods(first, end or vietnam_today(), period):
-                bucket = buckets.get(key, {"quantity": 0, "revenue": ZERO, "orders": set()})
-                timeline.append({"period": key, "label": label, "quantity": bucket["quantity"],
-                                 "revenue": format_money(bucket["revenue"]), "invoice_count": len(bucket["orders"])})
-
-        category = (product or {}).get("category") or {}
-        return {
-            "sku": sku,
-            "name": (product or {}).get("ten_sp") or next((l.get("ten_sp_luc_ban") for l in sales if l.get("ten_sp_luc_ban")), sku),
-            "category_name": category.get("ten_loai_sp") or OTHER_CATEGORY[1],
-            "brand": (product or {}).get("thuong_hieu") or None,
-            "price": format_money(money(product.get("gia_ban_hien_tai"))) if product else None,
-            "status": product.get("trang_thai") if product else None,
-            "range": {"start": start, "end": end, "period_type": period},
-            "summary": {
-                "quantity_sold": quantity,
-                "revenue": format_money(revenue),
-                "invoice_count": len(orders),
-                "avg_unit_price": format_money(revenue / quantity if quantity else ZERO),
-                "physical_units": sum(w["physical_units"] for w in warehouses.values()),
-                "held_units": sum(w["held_units"] for w in warehouses.values()),
-                "available_units": sum(w["available_units"] for w in warehouses.values()),
-            },
-            "timeline": timeline,
-            "channels": [{"key": key, "label": CHANNEL_LABELS.get(key, key or "Chưa xác định"), "quantity": c["quantity"],
-                          "revenue": format_money(c["revenue"])}
-                         for key, c in sorted(channels.items(), key=lambda kv: kv[1]["quantity"], reverse=True)],
-            "warehouses": sorted(warehouses.values(), key=lambda w: (-w["available_units"], -w["quantity_sold"], w["warehouse_id"])),
-        }
+        return product, sales, stock_rows, reservations
 
     def product_stock(self, view: str = "products", status: str = "ACTIVE", category: str | None = None, q: str | None = None,
                       start: date | None = None, end: date | None = None, page: int = 1, page_size: int = 20):
@@ -799,3 +750,77 @@ def customer_sales(sales, customers):
         })
         add_person_sale(row, sale)
     return format_people_sales(groups)
+
+
+def product_warehouse_stock(sku, stock_rows, reservations):
+    """Tồn thực tế, đang giữ và khả dụng theo kho; cùng quy tắc với checkout."""
+    warehouses = {}
+    for row in stock_rows:
+        entry = stock_breakdown([row], reservations).get(sku, {"physical": 0, "held": 0, "available": 0})
+        warehouses[row["ma_kho"]] = {
+            "warehouse_id": row["ma_kho"],
+            "name": (row.get("warehouse") or {}).get("ten_kho") or f"Kho #{row['ma_kho']}",
+            "physical_units": entry["physical"], "held_units": entry["held"],
+            "available_units": entry["available"], "quantity_sold": 0,
+        }
+    return warehouses
+
+
+def group_product_sales(sales, warehouses, period):
+    """Cộng dòng bán theo kỳ, kênh bán và kho; mỗi đơn chỉ được đếm một lần."""
+    groups = {"quantity": 0, "revenue": ZERO, "orders": set(),
+              "buckets": {}, "channels": {}, "first_sale": None}
+    for line in sales:
+        order = line.get("order") or {}
+        issued = local_datetime((order.get("invoice") or {}).get("thoi_gian_lap"))
+        qty = int(line.get("so_luong") or 0)
+        amount = max(ZERO, qty * money(line.get("don_gia")) - money(line.get("giam_gia")) - money(line.get("giam_gia_voucher")))
+        groups["quantity"] += qty
+        groups["revenue"] += amount
+        groups["orders"].add(order.get("ma_donhang"))
+        channel = groups["channels"].setdefault(order.get("kenh_ban") or "", {"quantity": 0, "revenue": ZERO})
+        channel["quantity"] += qty
+        channel["revenue"] += amount
+        warehouse_id = line.get("ma_kho_xuat")
+        if warehouse_id is not None:
+            warehouses.setdefault(warehouse_id, {
+                "warehouse_id": warehouse_id, "name": f"Kho #{warehouse_id} (không hoạt động)",
+                "physical_units": 0, "held_units": 0, "available_units": 0, "quantity_sold": 0,
+            })["quantity_sold"] += qty
+        if issued is None:
+            continue
+        first_sale = groups["first_sale"]
+        groups["first_sale"] = min(first_sale, issued.date()) if first_sale else issued.date()
+        key, _ = period_bucket(issued, period)
+        bucket = groups["buckets"].setdefault(key, {"quantity": 0, "revenue": ZERO, "orders": set()})
+        bucket["quantity"] += qty
+        bucket["revenue"] += amount
+        bucket["orders"].add(order.get("ma_donhang"))
+    return groups
+
+
+def product_sales_summary(groups, warehouses):
+    """Tổng số lượng, doanh số, số hóa đơn, giá bán trung bình và tồn kho hiện tại."""
+    quantity, revenue = groups["quantity"], groups["revenue"]
+    return {
+        "quantity_sold": quantity,
+        "revenue": format_money(revenue),
+        "invoice_count": len(groups["orders"]),
+        "avg_unit_price": format_money(revenue / quantity if quantity else ZERO),
+        "physical_units": sum(w["physical_units"] for w in warehouses.values()),
+        "held_units": sum(w["held_units"] for w in warehouses.values()),
+        "available_units": sum(w["available_units"] for w in warehouses.values()),
+    }
+
+
+def product_sales_timeline(groups, period, start, end):
+    """Tạo đủ các kỳ để vẽ biểu đồ; kỳ chưa có doanh số hiển thị 0."""
+    first = start or groups["first_sale"]
+    if first is None:
+        return []
+    timeline = []
+    for key, label in continuous_periods(first, end or vietnam_today(), period):
+        bucket = groups["buckets"].get(key, {"quantity": 0, "revenue": ZERO, "orders": set()})
+        timeline.append({"period": key, "label": label, "quantity": bucket["quantity"],
+                         "revenue": format_money(bucket["revenue"]), "invoice_count": len(bucket["orders"])})
+    return timeline

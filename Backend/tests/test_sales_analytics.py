@@ -417,6 +417,51 @@ def test_product_sales_for_sku_missing_from_catalog_and_unsold_product(make_clie
     assert unsold["timeline"] == [] and unsold["summary"]["quantity_sold"] == 0 and unsold["warehouses"] == []
 
 
+def test_product_sales_counts_one_invoice_for_lines_split_across_warehouses(make_client):
+    repo = FakeRepository()
+    repo._lines.append({
+        "ma_donhang": "DH1", "sku": "VGA", "ma_kho_xuat": 2,
+        "ten_sp_luc_ban": "VGA RTX 4070", "so_luong": 2, "don_gia": "25000000.00",
+        "giam_gia": "3.00", "giam_gia_voucher": "0.01",
+    })
+    original = deepcopy((repo._lines, repo._stock, repo._reservations))
+    client, _ = make_client(repo=repo)
+
+    response = client.get(f"{PRODUCT_ENDPOINT}?sku=VGA&period=quarter&start=2026-04-01&end=2026-06-30")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["summary"] == {
+        "quantity_sold": 3, "revenue": "74999996.99", "invoice_count": 1,
+        "avg_unit_price": "24999999.00", "physical_units": 5, "held_units": 1, "available_units": 4,
+    }
+    assert data["timeline"] == [{
+        "period": "2026-Q2", "label": "Quý 2/2026", "quantity": 3,
+        "revenue": "74999996.99", "invoice_count": 1,
+    }]
+    assert data["channels"] == [{
+        "key": "ONLINE", "label": "Trực tuyến", "quantity": 3, "revenue": "74999996.99",
+    }]
+    assert {row["warehouse_id"]: row["quantity_sold"] for row in data["warehouses"]} == {1: 1, 2: 2}
+    assert Counter(repo.calls) == {
+        ("product_sales", "VGA", "2026-04-01", "2026-06-30"): 1,
+        ("reservations", ("MOI", "XAC_NHAN", "DANG_CHUAN_BI"), "VGA"): 1,
+    }
+    assert (repo._lines, repo._stock, repo._reservations) == original
+
+
+def test_product_sales_keeps_zero_quarters_for_an_unsold_product(make_client):
+    client, _ = make_client()
+    response = client.get(f"{PRODUCT_ENDPOINT}?sku=SSD&period=quarter&start=2026-01-01&end=2026-06-30")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["timeline"] == [
+        {"period": "2026-Q1", "label": "Quý 1/2026", "quantity": 0, "revenue": "0.00", "invoice_count": 0},
+        {"period": "2026-Q2", "label": "Quý 2/2026", "quantity": 0, "revenue": "0.00", "invoice_count": 0},
+    ]
+    assert data["summary"]["avg_unit_price"] == "0.00"
+    assert data["summary"]["invoice_count"] == 0
+
+
 STOCK_ENDPOINT = "/api/crm/analytics/product-stock"
 
 
