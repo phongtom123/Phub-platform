@@ -597,11 +597,31 @@ class SalesAnalyticsService:
         }
 
     def financial_overview(self, start: date | None = None, end: date | None = None):
-        """Multi-year income/expense/net cashflow, quarterly product sales by year, and sales by employee & customer."""
+        """Ghép thống kê thu–chi, nhân viên và khách hàng vào cùng báo cáo."""
         if self.actor.role != "ADMIN":
             raise HTTPException(403, "Chỉ quản trị viên mới có quyền xem thống kê sản phẩm và hóa đơn.")
         validate_report_dates(start, end)
 
+        invoices, receipts, employees, customers = self._read_financial_data()
+        current_year = vietnam_today().year
+        sales = invoice_sales(invoices)
+        totals, yearly = yearly_cashflow(sales, receipts, current_year)
+        period_sales = [sale for sale in sales
+                        if (start is None or sale["issued"].date() >= start)
+                        and (end is None or sale["issued"].date() <= end)]
+
+        return {
+            "start": start,
+            "end": end,
+            "current_year": current_year,
+            "totals": totals,
+            "yearly": yearly,
+            "by_employee": employee_sales(period_sales, employees),
+            "by_customer": customer_sales(period_sales, customers),
+        }
+
+    def _read_financial_data(self):
+        """Đọc mỗi nguồn một lần, dùng chung cho cả ba nhóm thống kê."""
         reads = {
             "invoices": ANALYTICS_READS.submit(self.repository.invoices),
             "receipts": ANALYTICS_READS.submit(self.repository.confirmed_receipts),
@@ -617,153 +637,165 @@ class SalesAnalyticsService:
             for future in reads.values():
                 future.cancel()
 
-        current_year = vietnam_today().year
+        return invoices, receipts, employees, customers
 
-        def blank_year():
-            return {
-                "total_income": ZERO,
-                "invoiced_sales": ZERO,
-                "product_sales": ZERO,
-                "total_expense": ZERO,
-                "invoice_count": 0,
-                "receipt_count": 0,
-                "quarters": [ZERO, ZERO, ZERO, ZERO],
-            }
 
-        years: dict[int, dict] = {current_year: blank_year()}
-        by_employee: dict[str | None, dict] = {}
-        by_customer: dict[str | None, dict] = {}
+def invoice_sales(invoices):
+    """Chuẩn hóa hóa đơn chưa hủy; tính tiền và số lượng một lần để tái sử dụng."""
+    sales = []
+    for inv in invoices:
+        order = inv.get("order") or {}
+        if order.get("trang_thai") == "HUY":
+            continue
+        issued = local_datetime(inv.get("thoi_gian_lap"))
+        if issued is None:
+            continue
 
-        for inv in invoices:
-            order = inv.get("order") or {}
-            if order.get("trang_thai") == "HUY":
+        paid = ZERO
+        for pay in (order.get("payments") or []):
+            if pay.get("trang_thai") != "THANH_CONG":
                 continue
-            issued = local_datetime(inv.get("thoi_gian_lap"))
-            if issued is None:
-                continue
+            amount = money(pay.get("so_tien"))
+            if pay.get("loai_giao_dich") == "HOAN_TIEN":
+                paid -= amount
+            elif pay.get("loai_giao_dich") == "THU":
+                paid += amount
+        sales.append({
+            "issued": issued,
+            "employee_id": order.get("ma_nhan_vien") or inv.get("nguoi_lap") or None,
+            "customer_id": order.get("ma_kh") or None,
+            "collected": max(ZERO, paid),
+            "pre_tax": money(inv.get("tong_tien_truoc_thue")),
+            "total": money(inv.get("tong_tien_sau_thue")),
+            "quantity": sum(int(line.get("so_luong") or 0) for line in (order.get("lines") or [])),
+        })
+    return sales
 
-            paid = ZERO
-            for pay in (order.get("payments") or []):
-                if pay.get("trang_thai") != "THANH_CONG":
-                    continue
-                amount = money(pay.get("so_tien"))
-                if pay.get("loai_giao_dich") == "HOAN_TIEN":
-                    paid -= amount
-                elif pay.get("loai_giao_dich") == "THU":
-                    paid += amount
-            collected = max(ZERO, paid)
-            pre_tax = money(inv.get("tong_tien_truoc_thue"))
-            after_tax = money(inv.get("tong_tien_sau_thue"))
-            qty = sum(int(line.get("so_luong") or 0) for line in (order.get("lines") or []))
 
-            y_bucket = years.setdefault(issued.year, blank_year())
-            y_bucket["total_income"] += collected
-            y_bucket["invoiced_sales"] += after_tax
-            y_bucket["product_sales"] += pre_tax
-            y_bucket["invoice_count"] += 1
-            y_bucket["quarters"][(issued.month - 1) // 3] += pre_tax
+def empty_financial_year():
+    return {
+        "total_income": ZERO,
+        "invoiced_sales": ZERO,
+        "product_sales": ZERO,
+        "total_expense": ZERO,
+        "invoice_count": 0,
+        "receipt_count": 0,
+        "quarters": [ZERO, ZERO, ZERO, ZERO],
+    }
 
-            issued_day = issued.date()
-            if (start and issued_day < start) or (end and issued_day > end):
-                continue
 
-            emp_id = order.get("ma_nhan_vien") or inv.get("nguoi_lap") or None
-            emp = by_employee.setdefault(emp_id, {
-                "employee_id": emp_id,
-                "name": (employees.get(emp_id) or {}).get("ho_ten") or emp_id if emp_id else "Hệ thống / Chưa phân công",
-                "invoice_count": 0,
-                "items_sold": 0,
-                "pre_tax_amount": ZERO,
-                "total_amount": ZERO,
-                "collected_amount": ZERO,
-            })
-            emp["invoice_count"] += 1
-            emp["items_sold"] += qty
-            emp["pre_tax_amount"] += pre_tax
-            emp["total_amount"] += after_tax
-            emp["collected_amount"] += collected
+def yearly_cashflow(sales, receipts, current_year):
+    """Mục b: thu–chi và doanh số từng quý của các năm, trên toàn bộ thời gian."""
+    years = {current_year: empty_financial_year()}
+    for sale in sales:
+        issued = sale["issued"]
+        bucket = years.setdefault(issued.year, empty_financial_year())
+        bucket["total_income"] += sale["collected"]
+        bucket["invoiced_sales"] += sale["total"]
+        bucket["product_sales"] += sale["pre_tax"]
+        bucket["invoice_count"] += 1
+        bucket["quarters"][(issued.month - 1) // 3] += sale["pre_tax"]
 
-            cust_id = order.get("ma_kh") or None
-            cust_record = customers.get(cust_id) if cust_id else None
-            cust = by_customer.setdefault(cust_id, {
-                "customer_id": cust_id,
-                "name": (cust_record or {}).get("ten_kh") or cust_id if cust_id else "Khách vãng lai",
-                "phone": (cust_record or {}).get("sdt") if cust_record else None,
-                "invoice_count": 0,
-                "items_sold": 0,
-                "pre_tax_amount": ZERO,
-                "total_amount": ZERO,
-                "collected_amount": ZERO,
-            })
-            cust["invoice_count"] += 1
-            cust["items_sold"] += qty
-            cust["pre_tax_amount"] += pre_tax
-            cust["total_amount"] += after_tax
-            cust["collected_amount"] += collected
+    for receipt in receipts:
+        if receipt.get("trang_thai") != "DA_NHAP":
+            continue
+        dt = local_datetime(receipt.get("ngay_nhap")) or local_datetime(receipt.get("ngay_tao"))
+        if dt is None:
+            continue
+        cost = sum((int(line.get("so_luong_nhap") or 0) * money(line.get("gia_nhap"))
+                    for line in (receipt.get("lines") or [])), ZERO)
+        bucket = years.setdefault(dt.year, empty_financial_year())
+        bucket["total_expense"] += cost
+        bucket["receipt_count"] += 1
 
-        for receipt in receipts:
-            if receipt.get("trang_thai") != "DA_NHAP":
-                continue
-            dt = local_datetime(receipt.get("ngay_nhap")) or local_datetime(receipt.get("ngay_tao"))
-            if dt is None:
-                continue
-            cost = sum((int(line.get("so_luong_nhap") or 0) * money(line.get("gia_nhap"))
-                        for line in (receipt.get("lines") or [])), ZERO)
-            y_bucket = years.setdefault(dt.year, blank_year())
-            y_bucket["total_expense"] += cost
-            y_bucket["receipt_count"] += 1
+    yearly_rows = []
+    tot_income = tot_invoiced = tot_product = tot_expense = ZERO
+    tot_invoices = tot_receipts = 0
+    for year in sorted(years.keys(), reverse=True):
+        bucket = years[year]
+        net = bucket["total_income"] - bucket["total_expense"]
+        tot_income += bucket["total_income"]
+        tot_invoiced += bucket["invoiced_sales"]
+        tot_product += bucket["product_sales"]
+        tot_expense += bucket["total_expense"]
+        tot_invoices += bucket["invoice_count"]
+        tot_receipts += bucket["receipt_count"]
+        yearly_rows.append({
+            "year": year,
+            "total_income": format_money(bucket["total_income"]),
+            "invoiced_sales": format_money(bucket["invoiced_sales"]),
+            "product_sales": format_money(bucket["product_sales"]),
+            "total_expense": format_money(bucket["total_expense"]),
+            "net_amount": format_money(net),
+            "invoice_count": bucket["invoice_count"],
+            "receipt_count": bucket["receipt_count"],
+            "quarters": [format_money(q) for q in bucket["quarters"]],
+        })
 
-        yearly_rows = []
-        tot_income = tot_invoiced = tot_product = tot_expense = ZERO
-        tot_invoices = tot_receipts = 0
-        for year in sorted(years.keys(), reverse=True):
-            b = years[year]
-            net = b["total_income"] - b["total_expense"]
-            tot_income += b["total_income"]
-            tot_invoiced += b["invoiced_sales"]
-            tot_product += b["product_sales"]
-            tot_expense += b["total_expense"]
-            tot_invoices += b["invoice_count"]
-            tot_receipts += b["receipt_count"]
-            yearly_rows.append({
-                "year": year,
-                "total_income": format_money(b["total_income"]),
-                "invoiced_sales": format_money(b["invoiced_sales"]),
-                "product_sales": format_money(b["product_sales"]),
-                "total_expense": format_money(b["total_expense"]),
-                "net_amount": format_money(net),
-                "invoice_count": b["invoice_count"],
-                "receipt_count": b["receipt_count"],
-                "quarters": [format_money(q) for q in b["quarters"]],
-            })
+    totals = {
+        "total_income": format_money(tot_income),
+        "invoiced_sales": format_money(tot_invoiced),
+        "product_sales": format_money(tot_product),
+        "total_expense": format_money(tot_expense),
+        "net_amount": format_money(tot_income - tot_expense),
+        "invoice_count": tot_invoices,
+        "receipt_count": tot_receipts,
+    }
+    return totals, yearly_rows
 
-        emp_rows = sorted(by_employee.values(), key=lambda r: (-r["total_amount"], -r["invoice_count"], search_key(r["name"])))
-        cust_rows = sorted(by_customer.values(), key=lambda r: (-r["total_amount"], -r["invoice_count"], search_key(r["name"])))
 
-        return {
-            "start": start,
-            "end": end,
-            "current_year": current_year,
-            "totals": {
-                "total_income": format_money(tot_income),
-                "invoiced_sales": format_money(tot_invoiced),
-                "product_sales": format_money(tot_product),
-                "total_expense": format_money(tot_expense),
-                "net_amount": format_money(tot_income - tot_expense),
-                "invoice_count": tot_invoices,
-                "receipt_count": tot_receipts,
-            },
-            "yearly": yearly_rows,
-            "by_employee": [{
-                **r,
-                "pre_tax_amount": format_money(r["pre_tax_amount"]),
-                "total_amount": format_money(r["total_amount"]),
-                "collected_amount": format_money(r["collected_amount"]),
-            } for r in emp_rows],
-            "by_customer": [{
-                **r,
-                "pre_tax_amount": format_money(r["pre_tax_amount"]),
-                "total_amount": format_money(r["total_amount"]),
-                "collected_amount": format_money(r["collected_amount"]),
-            } for r in cust_rows],
-        }
+def empty_person_sales():
+    return {"invoice_count": 0, "items_sold": 0, "pre_tax_amount": ZERO,
+            "total_amount": ZERO, "collected_amount": ZERO}
+
+
+def add_person_sale(row, sale):
+    """Cộng các chỉ số dùng chung cho nhân viên và khách hàng."""
+    row["invoice_count"] += 1
+    row["items_sold"] += sale["quantity"]
+    row["pre_tax_amount"] += sale["pre_tax"]
+    row["total_amount"] += sale["total"]
+    row["collected_amount"] += sale["collected"]
+
+
+def format_people_sales(groups):
+    rows = sorted(groups.values(), key=lambda row: (-row["total_amount"], -row["invoice_count"], search_key(row["name"])))
+    return [{**row, "pre_tax_amount": format_money(row["pre_tax_amount"]),
+             "total_amount": format_money(row["total_amount"]),
+             "collected_amount": format_money(row["collected_amount"])} for row in rows]
+
+
+def employee_sales(sales, employees):
+    """Mục c: doanh số theo nhân viên trong kỳ đã chọn."""
+    groups = {}
+    for sale in sales:
+        employee_id = sale["employee_id"]
+        name = "Hệ thống / Chưa phân công"
+        if employee_id:
+            name = (employees.get(employee_id) or {}).get("ho_ten") or employee_id
+        row = groups.setdefault(employee_id, {
+            "employee_id": employee_id,
+            "name": name,
+            **empty_person_sales(),
+        })
+        add_person_sale(row, sale)
+    return format_people_sales(groups)
+
+
+def customer_sales(sales, customers):
+    """Mục d: doanh số theo khách hàng trong kỳ đã chọn, gồm cả khách vãng lai."""
+    groups = {}
+    for sale in sales:
+        customer_id = sale["customer_id"]
+        customer = customers.get(customer_id) if customer_id else None
+        name = "Khách vãng lai"
+        if customer_id:
+            name = (customer or {}).get("ten_kh") or customer_id
+        row = groups.setdefault(customer_id, {
+            "customer_id": customer_id,
+            "name": name,
+            "phone": (customer or {}).get("sdt") if customer else None,
+            **empty_person_sales(),
+        })
+        add_person_sale(row, sale)
+    return format_people_sales(groups)
