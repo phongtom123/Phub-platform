@@ -318,10 +318,10 @@ class TablesService:
     def read(self, name, page, page_size, q, key, order_id, filters=None):
         access(name, self.user)
         keys, selection = self._read_selection(name, key, order_id, filters)
-        if selection:
-            result = self.repository.page(name, self.user, page, page_size, q, keys, order_id, selection)
-        else:
-            result = self.repository.page(name, self.user, page, page_size, q, keys, order_id)
+        result = self.repository.search(
+            name, self.user, keyword=q, page=page, page_size=page_size,
+            keys=keys, order_id=order_id, filters=selection,
+        )
         body = {"data": clean(result.data), "total": result.count or 0, "page": page, "page_size": page_size}
         self._prepare_staff_data(name, body)
         self._add_read_summaries(name, keys, body)

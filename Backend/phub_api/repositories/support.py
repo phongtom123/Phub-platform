@@ -1,7 +1,7 @@
 import re
 from uuid import UUID
 
-from phub_api.repositories.admin_accounts import literal_search
+from phub_api.repositories.search import search as basic_search
 
 PUBLIC_COLUMNS = 'ma_phan_hoi,tieu_de,noi_dung,ma_sp,ma_donhang,trang_thai,phan_hoi_quan_ly,ngay_phan_hoi,ngay_tao,cap_nhat_luc,loai_yeu_cau,ma_hoa_don_yeu_cau,ket_qua_lien_ket,xac_minh_luc'
 ADMIN_COLUMNS = PUBLIC_COLUMNS + ',ma_kh,muc_do_uu_tien,nguoi_xu_ly,khach:KHACH_HANG(ten_kh),nhan_vien:NHAN_VIEN(ho_ten)'
@@ -38,9 +38,11 @@ class SupportRepository:
         if priority:
             request = request.eq('muc_do_uu_tien', priority)
         if query:
-            search = literal_search(query, ('tieu_de', 'noi_dung'))
             identifier = ticket_id_filter(query)
-            request = request.or_(f'{search},{identifier}' if identifier else search)
+            request = basic_search(
+                request, query.strip(), ('tieu_de', 'noi_dung'),
+                extra_conditions=(identifier,) if identifier else (),
+            )
         return request.order('ngay_tao', desc=True).order('ma_phan_hoi').range((page - 1) * page_size, page * page_size - 1).execute()
 
     def detail(self, ticket_id, customer_id=None):

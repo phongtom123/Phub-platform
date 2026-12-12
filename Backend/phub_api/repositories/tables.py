@@ -1,9 +1,9 @@
-import json
 import re
 from postgrest.exceptions import APIError
 
 from phub_api.models.resources import CUSTOMER_CHILDREN, EMPLOYEE_LOOKUP_FIELDS, RESOURCES, public_columns
 from phub_api.models.user import User
+from phub_api.repositories.search import search as basic_search
 
 
 # Staff order list: product lines and people names in the same read, so the table needs no
@@ -70,20 +70,41 @@ class TablesRepository:
                 .in_("ma_phieu_nhap", receipt_ids).order("ma_phieu_nhap").order("sku")
                 .range(offset, offset + limit - 1).execute())
 
-    def page(self, name, user, page, page_size, q, keys, order_id, filters=None):
-        def read(summary):
-            return self._read_compatible(name, lambda include_email: self._page_query(
-                name, user, page, page_size, q, keys, order_id, filters, include_email, summary))
+    def search(self, name, user, keyword="", page=1, page_size=20, keys=None, order_id=None, filters=None):
+        """Tìm dữ liệu bảng theo từ khóa, bộ lọc và quyền của user; thực thi và trả kết quả phân trang."""
+        keyword = keyword.strip()
+
+        def build_query(include_email, summary):
+            # 1. Chọn bảng/cột và giới hạn dữ liệu theo quyền của user.
+            query = scoped_query(name, user, self.client, include_buyer_email=include_email, order_summary=summary)
+
+            # 2. Tìm kiếm cơ bản + quy tắc riêng của nhà cung cấp/voucher.
+            extra_conditions, within = self._advanced_search_options(name, keyword, filters)
+            query = basic_search(
+                query, keyword, self._searchable_fields(name, user, include_email),
+                extra_conditions=extra_conditions, within=within,
+            )
+
+            # 3. Giữ bộ lọc, thứ tự và phân trang của danh sách hiện tại.
+            query = self._apply_list_filters(query, name, keys, order_id, filters)
+            query = self._sort_list_query(query, name)
+            offset = (page - 1) * page_size
+            return query.range(offset, offset + page_size - 1)
+
+        def execute_search(summary):
+            return self._read_compatible(name, lambda include_email: build_query(include_email, summary))
+
+        # 4. Thực thi truy vấn; giữ đường dự phòng khi database thiếu cột hoặc liên kết tóm tắt.
         if not wants_order_summary(name, user, keys):
-            return read(False)
+            return execute_search(False)
         try:
-            return read(True)
+            return execute_search(True)
         except APIError as error:
             # The summary is a convenience: if the database cannot serve the embeds,
             # keep the order list working without them (the UI falls back to lookups).
             if error.code not in ORDER_SUMMARY_FALLBACK_CODES:
                 raise
-            return read(False)
+            return execute_search(False)
 
     def _read_compatible(self, name, query):
         try:
@@ -98,28 +119,35 @@ class TablesRepository:
                 row.setdefault("email_nguoi_mua", None)
             return result
 
-    def _page_query(self, name, user, page, page_size, q, keys, order_id, filters, include_email, order_summary=False):
-        search = None
-        if q.strip():
-            pattern = json.dumps(re.escape(q.strip()), ensure_ascii=False)
-            fields = [c["name"] for c in public_columns(name) if c["type"] == "varchar"
-                      and (name != "employees" or user.role != "NHAN_VIEN" or c["name"] in EMPLOYEE_LOOKUP_FIELDS)
-                      and (include_email or name not in {"orders", "invoices"} or c["name"] != "email_nguoi_mua")]
-            if fields:
-                search = ",".join(f"{field}.imatch.{pattern}" for field in fields)
-            # Supplier IDs are integers, so name/text search needs an exact ID
-            # alternative as well. Only normalized int32 values enter the filter.
-            if name == "suppliers" and re.fullmatch(r"-?[0-9]{1,11}", q.strip()):
-                supplier_id = int(q.strip())
-                if -(2**31) <= supplier_id < 2**31:
-                    search = ",".join(filter(None, (search, f"ma_ncc.eq.{supplier_id}")))
+    def _advanced_search_options(self, name, keyword, filters):
+        extra_conditions = []
+        # Mã nhà cung cấp là số nguyên: bổ sung tìm chính xác theo mã.
+        if name == "suppliers" and re.fullmatch(r"-?[0-9]{1,11}", keyword):
+            supplier_id = int(keyword)
+            if -(2**31) <= supplier_id < 2**31:
+                extra_conditions.append(f"ma_ncc.eq.{supplier_id}")
+
+        within = None
         promotion_scope = next((value for _, operator, value in filters or [] if operator == "promotion_scope"), None)
         if name == "vouchers" and promotion_scope == "SAN_PHAM":
-            product_filter = "pham_vi_san_pham.eq.SAN_PHAM,ma_loai_sp_ap_dung.not.is.null"
-            # Keep text search AND product scope in a single PostgREST boolean
-            # expression; two independent OR groups must not replace each other.
-            search = f"and(or({search}),or({product_filter}))" if search else product_filter
-        query = scoped_query(name, user, self.client, search, include_email, order_summary)
+            within = "pham_vi_san_pham.eq.SAN_PHAM,ma_loai_sp_ap_dung.not.is.null"
+        return extra_conditions, within
+
+    def _searchable_fields(self, name, user, include_email):
+        """Chỉ chọn tên cột được phép tìm kiếm, không tạo hoặc thực thi truy vấn."""
+        fields = []
+        for column in public_columns(name):
+            field = column["name"]
+            if column["type"] != "varchar":
+                continue
+            if name == "employees" and user.role == "NHAN_VIEN" and field not in EMPLOYEE_LOOKUP_FIELDS:
+                continue
+            if not include_email and name in {"orders", "invoices"} and field == "email_nguoi_mua":
+                continue
+            fields.append(field)
+        return fields
+
+    def _apply_list_filters(self, query, name, keys, order_id, filters):
         if order_id is not None:
             query = query.eq("ma_donhang", order_id)
         if keys is not None:
@@ -139,6 +167,9 @@ class TablesRepository:
                     query = query.not_.is_(field, "null")
             else:
                 query = getattr(query, operator)(field, value)
+        return query
+
+    def _sort_list_query(self, query, name):
         if name == "orders":
             # The operations screen is a live work queue: keep the newest
             # order visible on the first page instead of sorting by its ID.
@@ -150,7 +181,7 @@ class TablesRepository:
         else:
             for field in RESOURCES[name].keys:
                 query = query.order(field)
-        return query.range((page - 1) * page_size, page * page_size - 1)
+        return query
 
     def detail(self, name, user, keys):
         return self._read_compatible(name, lambda include_email: apply_keys(scoped_query(name, user, self.client, include_buyer_email=include_email), name, keys).limit(1)).data

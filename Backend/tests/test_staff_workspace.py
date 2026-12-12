@@ -78,7 +78,7 @@ def test_employee_lookup_does_not_return_private_profile():
     from phub_api.repositories.tables import selected_columns
     staff = User("STAFF", "staff", "NHAN_VIEN", "Staff", employee_id="NV1")
     class Repository:
-        def page(self, *args):
+        def search(self, *args, **kwargs):
             return SimpleNamespace(data=[{"ma_nhan_vien":"NV2", "ho_ten":"Other", "trang_thai":1,
                 "luong":"9000", "cccd":"private", "sdt":"private", "ma_kho":1}], count=1)
     result = TablesService(Repository(), staff).read("employees", 1, 20, "", None, None)

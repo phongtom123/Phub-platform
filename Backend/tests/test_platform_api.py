@@ -1,4 +1,5 @@
 import json
+import re
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -51,6 +52,64 @@ def platform_client(monkeypatch):
 def test_health_is_offline():
     with TestClient(app) as client:
         assert client.get("/api/health").json() == {"status": "ok"}
+
+
+def test_customer_keyword_search_keeps_ownership_archive_scope_and_pagination(platform_client):
+    client, state, requests = platform_client
+    state["actor"] = CUSTOMER
+    state["rows"] = [{"ma_kh": "KH3", "ten_kh": "Khách hàng"}]
+    state["total"] = 12
+    keyword = '  Thịnh.*,ma_kh.eq."KH4"  '
+
+    response = client.get("/api/data/customers", params={"q": keyword, "page": 2, "page_size": 5})
+
+    assert response.status_code == 200
+    assert response.json()["total"] == 12
+    assert response.json()["page"] == 2
+    query = requests[-1].url.params
+    assert query["ma_kh"] == "eq.KH3"
+    assert query["luu_tru_luc"] == "is.null"
+    assert query["offset"] == "5" and query["limit"] == "5"
+    pattern = json.dumps(re.escape(keyword.strip()), ensure_ascii=False)
+    assert f"ten_kh.imatch.{pattern}" in query["or"]
+    assert query["order"] == "ma_kh.asc"
+
+
+def test_staff_employee_search_uses_only_public_lookup_fields(platform_client):
+    client, _, requests = platform_client
+
+    response = client.get("/api/data/employees", params={"q": "Other"})
+
+    assert response.status_code == 200
+    query = requests[-1].url.params
+    assert query["select"] == "ma_nhan_vien,ho_ten,trang_thai"
+    assert query["or"] == '(ma_nhan_vien.imatch."Other",ho_ten.imatch."Other")'
+
+
+@pytest.mark.parametrize("resource", ["orders", "invoices"])
+def test_keyword_search_rebuilds_query_when_buyer_email_column_is_missing(platform_client, resource):
+    client, state, requests = platform_client
+
+    def handle(request):
+        if "email_nguoi_mua" in request.url.params["select"]:
+            return httpx.Response(400, json={
+                "code": "42703", "message": "column email_nguoi_mua does not exist",
+                "details": None, "hint": None,
+            })
+        return httpx.Response(200, json=[], headers={"content-range": "*/0"})
+
+    state["handler"] = handle
+    response = client.get(f"/api/data/{resource}", params={"q": "customer@example.com", "page_size": 7})
+
+    assert response.status_code == 200
+    assert response.json()["data"] == []
+    assert len(requests) == 2
+    before, after = (request.url.params for request in requests)
+    assert "email_nguoi_mua.imatch" in before["or"]
+    assert "email_nguoi_mua" not in after["or"]
+    assert "email_nguoi_mua" not in after["select"]
+    assert after["offset"] == "0" and after["limit"] == "7"
+    assert after["order"] == before["order"]
 
 
 @pytest.mark.parametrize("scope", ["HOA_DON", "SAN_PHAM", "KHACH_HANG"])

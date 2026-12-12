@@ -1,16 +1,12 @@
 """Account persistence only; ownership/role/password decisions live in the service."""
-import json
 import re
 import unicodedata
+
+from phub_api.repositories.search import search as basic_search
 
 ACCOUNT_COLUMNS = "ma_tk,ten_tai_khoan,email,ma_nhan_vien,ma_kh,trang_thai,luu_tru_luc,luu_tru_boi"
 ACCOUNT_PROJECTION = ACCOUNT_COLUMNS + ",avatar:MEDIA!TAI_KHOAN_avatar_media_fkey(url)"
 EMPLOYEE_COLUMNS = "ma_nhan_vien,ho_ten,loai_nhan_vien,ma_kho,trang_thai"
-
-
-def literal_search(query: str, fields: tuple[str, ...]) -> str:
-    value = json.dumps(re.escape(query.strip()), ensure_ascii=False)
-    return ",".join(f"{field}.imatch.{value}" for field in fields)
 
 
 _VIETNAMESE_SEARCH_CHARS = {
@@ -33,11 +29,6 @@ def smart_search_pattern(query: str) -> str:
         equivalents = _VIETNAMESE_SEARCH_CHARS.get(base)
         pattern.append(f"[{equivalents}]" if equivalents else re.escape(lowered))
     return "".join(pattern)
-
-
-def smart_literal_search(query: str, fields: tuple[str, ...]) -> str:
-    value = json.dumps(smart_search_pattern(query), ensure_ascii=False)
-    return ",".join(f"{field}.imatch.{value}" for field in fields)
 
 
 class AccountsRepository:
@@ -68,9 +59,12 @@ class AccountsRepository:
         if q.strip():
             pattern = smart_search_pattern(q)
             query = (query.filter("employee_match.ho_ten", "imatch", pattern)
-                     .filter("customer_match.ten_kh", "imatch", pattern)
-                     .or_(smart_literal_search(q, ("ma_tk", "ten_tai_khoan", "email")) +
-                          ",employee_match.not.is.null,customer_match.not.is.null"))
+                     .filter("customer_match.ten_kh", "imatch", pattern))
+            query = basic_search(
+                query, q.strip(), ("ma_tk", "ten_tai_khoan", "email"),
+                pattern_builder=smart_search_pattern,
+                extra_conditions=("employee_match.not.is.null", "customer_match.not.is.null"),
+            )
         if status is not None:
             query = query.eq("trang_thai", status)
         if role == "KHACH_HANG":
@@ -89,8 +83,7 @@ class AccountsRepository:
             query = query.eq("trang_thai", 1)
         else:
             query = query.is_("luu_tru_luc", "null")
-        if q.strip():
-            query = query.or_(literal_search(q, (key, name)))
+        query = basic_search(query, q.strip(), (key, name))
         return query.order(key).range((page - 1) * page_size, page * page_size - 1).execute()
 
     def owner_has_account(self, field, identifier):

@@ -11,7 +11,7 @@ class AdminOrderDetailRepository:
         return self.tables.detail("orders", user, [order_id])
 
     def children_page(self, name, order_id, user, page):
-        return self.tables.page(name, user, page, 100, "", None, order_id)
+        return self.tables.search(name, user, page=page, page_size=100, order_id=order_id)
 
     def customer(self, customer_id):
         if not customer_id:

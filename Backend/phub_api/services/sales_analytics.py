@@ -139,6 +139,28 @@ class SalesAnalyticsService:
         self.repository = repository
         self.actor = actor
 
+    def total_invoice_amount(self, start: date, end: date):
+        if self.actor.role != "ADMIN":
+            raise HTTPException(403, "Không có quyền xem thống kê.")
+
+        validate_report_dates(start, end)
+
+        invoices = self.repository.invoices(
+            start=start.isoformat(),
+            end=end.isoformat()
+        )
+
+        total = ZERO
+
+        for invoice in invoices:
+            order = invoice.get("order") or {}
+
+            if order.get("trang_thai") != "HUY":
+                total += money(invoice.get("tong_tien_sau_thue"))
+
+        return {"total": str(total)}
+
+
     def product_invoice_insights(self, period: str = "month", start: date | None = None, end: date | None = None):
         if self.actor.role != "ADMIN":
             raise HTTPException(403, "Chỉ quản trị viên mới có quyền xem thống kê sản phẩm và hóa đơn.")

@@ -1,11 +1,11 @@
 """Catalog projections and database filters; public formatting is in CatalogService."""
 import json
-import re
 
 from postgrest.exceptions import APIError
 
 from phub_api.models.resources import public_columns
 from phub_api.repositories.pagination import rows as all_rows
+from phub_api.repositories.search import search as basic_search
 from phub_api.schemas.catalog import CatalogQuery, CatalogSort
 
 PRODUCT_COLUMNS = (
@@ -82,9 +82,7 @@ class CatalogRepository:
         ))
 
     def apply_filters(self, query, filters: CatalogQuery):
-        if filters.q:
-            pattern = quoted(re.escape(filters.q))
-            query = query.or_(f"ten_sp.imatch.{pattern},sku.imatch.{pattern}")
+        query = basic_search(query, filters.q, ("ten_sp", "sku"))
         category_values = ",".join(quoted(value) for value in filters.category_id)
         subcategory_values = ",".join(quoted(value) for value in filters.subcategory_id)
         if category_values:
