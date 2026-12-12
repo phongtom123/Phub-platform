@@ -1,0 +1,7 @@
+{
+  "editor.inlineSuggest.enabled": false,
+  "codeium.enableConfig": {
+    "*": false
+  },
+  "codeium.enableCodeLens": false
+}

@@ -780,8 +780,7 @@ def employee_sales(sales, employees):
         })
         add_person_sale(row, sale)
     return format_people_sales(groups)
-
-
+        
 def customer_sales(sales, customers):
     """Mục d: doanh số theo khách hàng trong kỳ đã chọn, gồm cả khách vãng lai."""
     groups = {}

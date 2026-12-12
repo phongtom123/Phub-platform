@@ -205,6 +205,23 @@ def voucher_code(row: dict) -> str | None:
     return _embedded_name(row.get("voucher_ref"), "ma_code")
 
 
+def customer_accounts(rows: list[dict]) -> dict:
+    accounts = {}
+    for row in rows:
+        linked = row.pop("linked_account", None)
+        if isinstance(linked, list):
+            if len(linked) > 1:
+                raise HTTPException(409, "Khách hàng có nhiều tài khoản liên kết; cần đối chiếu dữ liệu.")
+            linked = linked[0] if linked else None
+        if linked is not None:
+            if (not isinstance(linked, dict) or not isinstance(linked.get("ma_tk"), str)
+                    or type(linked.get("trang_thai")) is not int or linked["trang_thai"] not in {0, 1, 2}):
+                raise HTTPException(409, "Trạng thái tài khoản khách hàng không hợp lệ.")
+            linked = {"ma_tk": linked["ma_tk"], "trang_thai": linked["trang_thai"]}
+        accounts[row["ma_kh"]] = linked
+    return accounts
+
+
 def order_summary(row: dict) -> dict:
     """Pop the embedded list helpers from an order row and summarise them.
 
@@ -269,49 +286,51 @@ class TablesService:
     def __init__(self, repository: TablesRepository, user: User):
         self.repository, self.user = repository, user
 
-    def read(self, name, page, page_size, q, key, order_id, filters=None):
-        access(name, self.user)
+    def _read_selection(self, name, key, order_id, filters):
         if order_id is not None and (name not in {"orders", *CUSTOMER_CHILDREN} or not order_id.strip()):
             raise HTTPException(422, "order_id chỉ dùng để lọc đơn hàng và các bảng liên quan đến đơn hàng.")
         keys = key_values(name, key) if key is not None else None
         selection = table_filters(name, filters)
         if name == "employees" and self.user.role == "NHAN_VIEN" and any(field not in {*EMPLOYEE_LOOKUP_FIELDS, "loai_nhan_vien"} for field, _, _ in selection):
             raise HTTPException(403, "Nhân viên chỉ được tra cứu tên người phụ trách chứng từ.")
-        result = self.repository.page(name, self.user, page, page_size, q, keys, order_id, selection) if selection else self.repository.page(name, self.user, page, page_size, q, keys, order_id)
-        body = {"data": clean(result.data), "total": result.count or 0, "page": page, "page_size": page_size}
-        if name == "voucher-uses" and self.user.role == "NHAN_VIEN":
+        return keys, selection
+
+    def _prepare_staff_data(self, name, body):
+        if self.user.role != "NHAN_VIEN":
+            return
+        if name == "voucher-uses":
             for row in body["data"]:
                 if "voucher_ref" in row:
                     row["ma_code"] = voucher_code(row)
                     row.pop("voucher_ref", None)
-        if name == "employees" and self.user.role == "NHAN_VIEN":
+        elif name == "employees":
             body["data"] = [{field: row[field] for field in EMPLOYEE_LOOKUP_FIELDS if field in row} for row in body["data"]]
-        if name == "customers" and self.user.role == "NHAN_VIEN":
-            accounts = {}
-            for row in body["data"]:
-                linked = row.pop("linked_account", None)
-                if isinstance(linked, list):
-                    if len(linked) > 1:
-                        raise HTTPException(409, "Khách hàng có nhiều tài khoản liên kết; cần đối chiếu dữ liệu.")
-                    linked = linked[0] if linked else None
-                if linked is not None:
-                    if (not isinstance(linked, dict) or not isinstance(linked.get("ma_tk"), str)
-                            or type(linked.get("trang_thai")) is not int or linked["trang_thai"] not in {0, 1, 2}):
-                        raise HTTPException(409, "Trạng thái tài khoản khách hàng không hợp lệ.")
-                    linked = {"ma_tk": linked["ma_tk"], "trang_thai": linked["trang_thai"]}
-                accounts[row["ma_kh"]] = linked
-            body["customer_accounts"] = accounts
+        elif name == "customers":
+            body["customer_accounts"] = customer_accounts(body["data"])
+
+    def _add_read_summaries(self, name, keys, body):
         # Only when the database served the embeds; otherwise the UI keeps its own lookups.
         if wants_order_summary(name, self.user, keys) and any("summary_lines" in row for row in body["data"]):
             body["order_summaries"] = {row["ma_donhang"]: order_summary(row) for row in body["data"]}
         if name == "receipts" and keys is None:
             body["receipt_totals"] = receipt_totals(self.repository, body["data"])
+
+    def read(self, name, page, page_size, q, key, order_id, filters=None):
+        access(name, self.user)
+        keys, selection = self._read_selection(name, key, order_id, filters)
+        if selection:
+            result = self.repository.page(name, self.user, page, page_size, q, keys, order_id, selection)
+        else:
+            result = self.repository.page(name, self.user, page, page_size, q, keys, order_id)
+        body = {"data": clean(result.data), "total": result.count or 0, "page": page, "page_size": page_size}
+        self._prepare_staff_data(name, body)
+        self._add_read_summaries(name, keys, body)
         if filters:
-            body['filters'] = json.loads(filters)
+            body["filters"] = json.loads(filters)
         if order_id is not None:
             body["order_id"] = order_id
         return body
-
+    
     def create(self, name, body):
         access(name, self.user, write=True)
         data = read_payload(body, name, False)
