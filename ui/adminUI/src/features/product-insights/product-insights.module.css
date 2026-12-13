@@ -1,3 +1,71 @@
+.invoiceDateField {
+  min-width: 0;
+}
+
+.invoiceDateField label { white-space: nowrap; }
+
+.invoiceDateControl {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  min-width: 0;
+  min-height: 36px;
+  border: 1px solid #dfe5dc;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.invoiceDateControl:focus-within { outline: 2px solid #14a800; outline-offset: 2px; }
+
+.invoiceDateControl input {
+  width: 145px;
+  min-width: 0;
+  min-height: 34px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #253321;
+  font: inherit;
+}
+
+.invoiceDateControl button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 28px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #697761;
+  cursor: pointer;
+}
+
+.invoiceDateControl button:hover { background: #eef5e9; color: #1f271d; }
+
+.invoiceAmountNote {
+  margin: 0;
+  color: #6d7d66;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.invoiceRangePanel { display: flex; flex-direction: column; gap: 16px; }
+.invoiceAmountTable th,
+.invoiceAmountTable td { white-space: normal !important; overflow-wrap: anywhere; }
+
+@media (max-width: 640px) {
+  .invoiceDateField { flex: 1 1 100%; }
+  .invoiceDateField label { min-width: 62px; }
+  .invoiceDateControl { flex: 1; }
+  .invoiceDateControl input { width: 100%; }
+  .invoiceRangePanel .invoiceAmountTable th,
+  .invoiceRangePanel .invoiceAmountTable td { padding: 8px 6px; }
+}
+
 /* ===== Tiện ích chung cho bảng & trạng thái ===== */
 .dateFilterError {
   flex-basis: 100%;
@@ -217,6 +285,8 @@ th.truncate {
   gap: 10px;
   padding-top: 2px;
 }
+
+.overviewToolbar > [role="tablist"] { flex-wrap: wrap; min-width: 0; max-width: 100%; }
 
 .overviewTabBtn {
   display: inline-flex;

@@ -5,9 +5,9 @@ import { fetchProductInsights, type InsightsPeriod, type InsightsRange, type Pro
 
 type LoadState = { key: string; loading: boolean; error: string | null; report: ProductInvoiceReport | null };
 
-export function useProductInsights(period: InsightsPeriod, range: InsightsRange, enabled = true) {
+export function useProductInsights(period: InsightsPeriod, range: InsightsRange, enabled = true, externalRevision = 0) {
   const [revision, setRevision] = useState(0);
-  const key = `${period}:${range.start ?? ""}:${range.end ?? ""}:${revision}`;
+  const key = `${period}:${range.start ?? ""}:${range.end ?? ""}:${revision}:${externalRevision}`;
   const [state, setState] = useState<LoadState>({ key, loading: true, error: null, report: null });
 
   useEffect(() => {

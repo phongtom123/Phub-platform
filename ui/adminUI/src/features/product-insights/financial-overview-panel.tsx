@@ -6,6 +6,7 @@ import base from "../customer-insights/customer-insights.module.css";
 import { BarChart } from "./bar-chart";
 import { rankBadgeClass } from "./chart-utils";
 import { MultiYearGroupedChart } from "./multi-year-chart";
+import { InvoiceAmountPanel } from "./invoice-amount-panel";
 import {
   compactVND,
   fetchFinancialOverview,
@@ -19,9 +20,10 @@ import styles from "./product-insights.module.css";
 import { QUARTERS, quarterStarted, type QuarterNumber } from "./quarterly-product-comparison";
 import { ReportTableActions } from "./report-table-actions";
 
-type OverviewTab = "cashflow" | "quarters" | "employees" | "customers";
+type OverviewTab = "range" | "cashflow" | "quarters" | "employees" | "customers";
 
 const OVERVIEW_TABLE_NAMES: Record<OverviewTab, string> = {
+  range: "Hóa đơn theo khoảng ngày",
   cashflow: "Thu chi theo năm",
   quarters: "Doanh thu theo quý",
   employees: "Doanh thu theo nhân viên",
@@ -533,11 +535,9 @@ export function FinancialOverviewPanel({
     <section className={`${base.card} ${styles.overviewCard}`} aria-label="Bảng tổng hợp thu chi và bán hàng nhiều năm">
       <div className={styles.overviewTop}>
         <h2 className={styles.overviewTitle}>
-          <Wallet size={19} color="#14a800" /> Tổng hợp thu – chi nhiều năm & doanh số bán hàng
+          <Wallet size={19} color="#14a800" /> Tổng hợp hóa đơn, thu – chi & doanh số bán hàng
         </h2>
       </div>
-
-      {data && <FinancialKpiCards data={data} />}
 
       {/* Thanh chuyển tab + chọn phạm vi cho Nhân viên / Khách hàng */}
       <div className={styles.overviewToolbar}>
@@ -547,9 +547,11 @@ export function FinancialOverviewPanel({
             ["quarters", "Tiền bán SP theo quý", null, <Calendar key="i" size={14} />],
             ["employees", "Theo nhân viên", data ? employeeRows.length : null, <UserCheck key="i" size={14} />],
             ["customers", "Theo khách hàng", data ? customerRows.length : null, <Users key="i" size={14} />],
+            ["range", "Theo khoảng ngày", null, <Calendar key="i" size={14} />],
           ] as const).map(([keyId, label, countBadge, icon]) => (
             <button
               key={keyId}
+              id={`overview-tab-${keyId}`}
               type="button"
               role="tab"
               aria-selected={tab === keyId}
@@ -585,7 +587,13 @@ export function FinancialOverviewPanel({
         )}
       </div>
 
-      {current.error ? (
+      {tab !== "range" && data && <FinancialKpiCards data={data} />}
+
+      <div hidden={tab !== "range"}>
+        <InvoiceAmountPanel revision={revision} active={tab === "range"} />
+      </div>
+
+      {tab !== "range" && (current.error ? (
         <p className={styles.dateFilterError} role="alert">{current.error}</p>
       ) : current.loading && !data ? (
         <p className={styles.empty} role="status">Đang tải bảng tổng hợp thu – chi nhiều năm…</p>
@@ -683,7 +691,7 @@ export function FinancialOverviewPanel({
             )}
           </div>
         </div>
-      ) : null}
+      ) : null)}
     </section>
   );
 }
