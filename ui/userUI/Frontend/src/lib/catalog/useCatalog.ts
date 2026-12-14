@@ -156,6 +156,7 @@ export function useCatalog() {
     pagination: page?.pagination ?? null,
     loading: !page && !currentState?.error, error: page ? null : currentState?.error ?? null,
     apply: (next: CatalogFilters) => navigate({ ...request, filters: next, page: 1 }),
+    search: (query: string, next: CatalogFilters = request.filters) => navigate({ ...request, q: query, filters: next, page: 1 }),
     sortBy: (next: CatalogSort) => navigate({ ...request, sort: next, page: 1 }),
     turnPage: (page: number) => navigate({ ...request, page }),
     resize: (pageSize: number) => navigate({ ...request, pageSize, page: 1 }),

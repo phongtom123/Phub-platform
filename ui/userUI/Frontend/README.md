@@ -14,6 +14,10 @@ Các route chính: `/`, `/main/product`, `/main/product?view=list`, `/main/produ
 
 ### Tìm kiếm nâng cao sản phẩm
 
+Trang `/main/product` có mục **Tìm kiếm nâng cao** ngay dưới các bộ lọc sản phẩm, dùng được trên desktop và mobile. Chọn **Tất cả điều kiện (AND)** hoặc **Một trong các điều kiện (OR)**, nhập một từ khóa/cụm từ mỗi dòng và chọn **Loại trừ (NOT)** cho nội dung cần bỏ. Có thể thêm/xóa tối đa 8 dòng rồi bấm **Áp dụng tìm kiếm**; điều kiện giá, loại sản phẩm, thương hiệu và thông số đang chọn vẫn được giữ. NOT luôn loại trừ trên toàn bộ nhóm kết quả, kể cả khi nhóm bao gồm dùng OR.
+
+Biểu mẫu gửi truy vấn đến API hiện có, không lọc riêng trang dữ liệu đã tải. Các dòng điều kiện khôi phục từ URL khi tải lại hoặc Quay lại/Tiến tới. Biểu thức giá/cây logic phức tạp đã nhập thủ công được giữ nguyên; chỉ thay khi người dùng chọn **Tạo bộ điều kiện mới** hoặc xóa tìm kiếm. Tổng truy vấn tối đa 100 ký tự theo giới hạn backend.
+
 Ô tìm kiếm trên giao diện khách hàng hỗ trợ `AND`, `OR`, `NOT`, ngoặc và điều kiện giá `giá>=số` / `giá<=số` (cũng nhận `gia` hoặc `price`). Từ khóa tìm trong tên sản phẩm hoặc SKU, không phân biệt hoa/thường; nhiều từ cách nhau bằng dấu cách mặc định kết hợp bằng AND, ví dụ `PC 4070`. Dùng dấu ngoặc kép để tìm một cụm chính xác như `"RTX 4070"`. Độ ưu tiên là `NOT`, rồi `AND`, rồi `OR`; dùng ngoặc để nhóm điều kiện.
 
 ```text

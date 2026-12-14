@@ -10,6 +10,7 @@ import { ProductListCard } from "@/components/common/ProductListCard";
 import { Pagination } from "@/components/common/Pagination";
 import { type CatalogController } from "@/lib/catalog/useCatalog";
 import { catalogHeading } from "@/lib/catalog/filters";
+import { isAdvancedCatalogQuery } from "@/lib/catalog/client";
 import { productHref } from "@/lib/catalog/types";
 import { CatalogDropdownFilters } from "./CatalogDropdownFilters";
 import { CatalogToolbar } from "./CatalogToolbar";
@@ -39,7 +40,7 @@ export function CatalogPage({ catalog }: { catalog: CatalogController }) {
   return <div className={styles.catalog}>
     <div className={styles.container}>
       <Breadcrumb className={styles.breadcrumb} items={[{ label: "Trang chủ", href: "/" }, { label: "Sản phẩm" }]} />
-      <h1>{request.q ? `Kết quả tìm kiếm: ${request.q}` : catalogHeading(filters, metadata.data.categories)}{pagination ? ` (${total} sản phẩm)` : ""}</h1>
+      <h1>{request.q ? isAdvancedCatalogQuery(request.q) ? "Kết quả tìm kiếm nâng cao" : `Kết quả tìm kiếm: ${request.q}` : catalogHeading(filters, metadata.data.categories)}{pagination ? ` (${total} sản phẩm)` : ""}</h1>
       <CatalogDropdownFilters catalog={catalog} />
       <div className={styles.layout}>
         <div className={styles.results} id="catalog-results" ref={resultsRef} tabIndex={-1} aria-busy={loading}>

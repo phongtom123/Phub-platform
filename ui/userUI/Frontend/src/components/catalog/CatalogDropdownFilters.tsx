@@ -5,6 +5,7 @@ import { priceFilterError } from "@/lib/catalog/filters";
 import { queryFor } from "@/lib/catalog/client";
 import { emptyFilters, type CatalogFilters } from "./catalogData";
 import { PriceStockFilters } from "./PriceStockFilters";
+import { CatalogAdvancedSearch } from "./CatalogAdvancedSearch";
 import fields from "./SearchFilters.module.css";
 import styles from "./CatalogDropdownFilters.module.css";
 
@@ -31,7 +32,10 @@ export function CatalogDropdownFilters({ catalog }: { catalog: CatalogController
   const { filters } = catalog.request;
   const { metadata, facets } = catalog;
   useEffect(() => {
-    function dismiss(event: Event) { if (!root.current?.contains(event.target as Node)) setOpen(null); }
+    function dismiss(event: Event) {
+      const activeDropdown = root.current?.querySelector('button[aria-expanded="true"]')?.parentElement;
+      if (!activeDropdown?.contains(event.target as Node)) setOpen(null);
+    }
     function escape(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
       (root.current?.querySelector('button[aria-expanded="true"]') as HTMLButtonElement | null)?.focus();
@@ -102,5 +106,7 @@ export function CatalogDropdownFilters({ catalog }: { catalog: CatalogController
     {priceError && open !== "price" && <p className={styles.error} role="alert">{priceError}</p>}
     {facets.loading && typeScoped && <p className={styles.hint} role="status">Đang tải thông số phù hợp với loại sản phẩm…</p>}
     {facets.error && <p className={styles.error} role="alert">{facets.error} <button type="button" onClick={facets.retry}>Thử lại bộ lọc thông số</button></p>}
+    <CatalogAdvancedSearch query={catalog.request.q} blockedReason={priceError}
+      onApply={query => { catalog.search(query, draft); setOpen(null); }} onClear={() => { if (!priceError) catalog.search("", draft); }} />
   </div>;
 }

@@ -9,6 +9,7 @@ import { ProductCard } from "@/components/common/ProductCard";
 import { ServiceBenefits } from "@/components/mobile/shared/ServiceBenefits";
 import { CatalogDropdownFilters } from "@/components/catalog/CatalogDropdownFilters";
 import { catalogHeading } from "@/lib/catalog/filters";
+import { isAdvancedCatalogQuery } from "@/lib/catalog/client";
 import { CatalogToolbar } from "@/components/catalog/CatalogToolbar";
 import { CatalogStatus } from "@/components/catalog/CatalogStatus";
 import { HomePage2Extras } from "./HomePage2Extras";
@@ -26,7 +27,7 @@ export function HomePage2({ catalog }: { catalog: CatalogController }) {
   return <div className={styles.page}>
     <div className={styles.container}>
       <Breadcrumb className={styles.breadcrumb} items={[{ label: "Trang chủ", href: "/" }, { label: "Sản phẩm" }]} />
-      <h1>{request.q ? `Kết quả: ${request.q}` : catalogHeading(request.filters, catalog.metadata.data.categories)}{pagination ? ` (${pagination.total} sản phẩm)` : ""}</h1>
+      <h1>{request.q ? isAdvancedCatalogQuery(request.q) ? "Kết quả tìm kiếm nâng cao" : `Kết quả: ${request.q}` : catalogHeading(request.filters, catalog.metadata.data.categories)}{pagination ? ` (${pagination.total} sản phẩm)` : ""}</h1>
       <CatalogDropdownFilters catalog={catalog} />
       <div>
         <CatalogToolbar mobile start={products.length ? offset + 1 : 0} end={products.length ? offset + products.length : 0} total={pagination?.total ?? 0}
