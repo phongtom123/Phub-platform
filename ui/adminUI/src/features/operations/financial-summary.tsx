@@ -6,18 +6,8 @@ import { ScrollableTable } from "../tables/scrollable-table";
 import { ExportCsvButton } from "../../components/export-csv-button";
 import styles from "./financial-summary.module.css";
 export type FinancialSummaryData = Pick<Summary, "start" | "end" | "revenue" | "collected" | "top_products">;
-export function formatMoney(value: string) {
-  const match = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(value);
-  if (!match) return "—";
-  const [, negative, whole, fraction = "00"] = match;
-  const part = fraction.padEnd(2, "0");
-  try {
-    const sign = negative && (BigInt(whole) !== BigInt(0) || part !== "00") ? "-" : "";
-    return `${sign}${BigInt(whole).toLocaleString("vi-VN")}${part !== "00" ? "," + part : ""} ₫`;
-  } catch {
-    return "—";
-  }
-}
+import { formatMoney } from "../../lib/format-money";
+export { formatMoney } from "../../lib/format-money";
 function csvValue(value: unknown) {
   const text = String(value ?? "");
   return (

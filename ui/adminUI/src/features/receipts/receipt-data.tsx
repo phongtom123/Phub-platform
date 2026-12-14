@@ -6,6 +6,7 @@ import { adminFetch, invalidateAdminCache, sameAdminData } from "@internal/lib/a
 import type { DataRow } from "@internal/lib/inline-table-data";
 import { useAdminPolling } from "@internal/lib/use-admin-polling";
 import { OperationPanel } from "../operations/operation-panel";
+import { DocumentActions } from "../operations/document-actions";
 import { formatMoney } from "../operations/financial-summary";
 import { moneyCents, moneyDecimal } from "../operations/order-payment-data";
 import { OrderSplitPane } from "../orders/order-split-pane";
@@ -131,6 +132,7 @@ export function ReceiptData({ rows, version, initialReceiptId, totals, onRowChan
         {loading && !current && <p role="status">Đang tải chi tiết nhập hàng…</p>}
         {selectedId === null && <p className={styles.empty}>Phiếu nhập được chọn sẽ hiển thị tại đây.</p>}
         {current && <>
+          <DocumentActions kind="receipt" id={String(selectedId)} disabled={loading || editing} />
           <OperationPanel key={selectedId} resource="receipts" row={current.receipt} onChanged={changed} onEditingChange={changeEditing} />
           <section className={styles.card}>
             <div className={styles.cardHeading}><h3>Sản phẩm nhập hàng</h3><small>{current.lines.length} sản phẩm</small></div>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { DocumentActions } from "../operations/document-actions";
 import { Clock3, CreditCard, FileClock, Package, Printer, ReceiptText, TicketPercent } from "lucide-react";
 import { dataHref } from "../../lib/data-navigation";
 import { inlineChoiceLabel, type DataRow } from "../../lib/inline-table-data";
@@ -142,8 +143,10 @@ function ProcessingHistory({ history }: { history: AdminOrderDetailData["history
 }
 
 export function OrderInvoiceSection({ detail }: { detail: AdminOrderDetailData }) {
-  return <InvoiceBlock orderId={detail.order_id} invoice={detail.invoice} lines={detail.lines}
-    vouchers={Array.isArray(detail.voucher_uses) ? detail.voucher_uses : []} />;
+  return <><DocumentActions kind="dispatch" id={detail.order_id} />
+    {detail.invoice && <DocumentActions kind="invoice" id={detail.order_id} downloadOnly />}
+    <InvoiceBlock orderId={detail.order_id} invoice={detail.invoice} lines={detail.lines}
+    vouchers={Array.isArray(detail.voucher_uses) ? detail.voucher_uses : []} /></>;
 }
 
 export function OrderPayments({ detail }: { detail: AdminOrderDetailData }) {

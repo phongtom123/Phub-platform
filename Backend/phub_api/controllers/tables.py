@@ -9,6 +9,8 @@ from phub_api.models.resources import ResourceName
 from phub_api.models.user import User
 from phub_api.schemas.api_contracts import READ_ERRORS, ResourceMetadata, WRITE_ERRORS, error_response
 from phub_api.services.tables import TablesService, access, resource_metadata
+from phub_api.services.table_import import import_rows
+from phub_api.schemas.resources import TableImportBody, TableImportResult
 
 
 router = APIRouter(prefix="/api/data", tags=["Tables"])
@@ -37,6 +39,16 @@ async def json_body(request: Request):
         return await request.json()
     except ValueError:
         raise HTTPException(422, "Body phải là JSON hợp lệ.") from None
+
+
+@router.post('/{resource}/import', status_code=201, response_model=TableImportResult, responses=WRITE_ERRORS, tags=['Shared · Nhập Excel'],
+             summary='Nhập danh mục từ Excel đã kiểm tra; lưu toàn bộ hoặc không lưu dòng nào')
+async def import_table(resource: ResourceName, request: Request, response: Response, body: TableImportBody,
+                       service: TablesService = Depends(get_service)):
+    check_origin(request)
+    result = await run_in_threadpool(import_rows, service, resource.value, body.rows)
+    response.headers['Cache-Control'] = 'no-store'
+    return result
 
 
 @router.post("/{resource}", status_code=201, responses=WRITE_ERRORS)

@@ -4,6 +4,8 @@ import { operationRead } from "./api";
 import { adminFetch } from "../../lib/admin-fetch";
 import { flushSync } from "react-dom";
 import "./operations.css";
+import { DocumentActions } from "./document-actions";
+import { Printer } from "lucide-react";
 export function InvoicePrint({
   orderId,
   ready,
@@ -54,15 +56,15 @@ export function InvoicePrint({
   }, []);
   return (
     <>
-      <div className="live-tools">
-        <button
+      {orderId && <DocumentActions kind="invoice" id={orderId} disabled={!ready || busy} downloadOnly leadingAction={<button
           type="button"
           disabled={busy || !orderId || !ready}
           onClick={() => void print()}
+          aria-label="In / lưu hóa đơn PDF"
+          title="In hoặc lưu PDF bằng hộp thoại trình duyệt"
         >
-          In / lưu hóa đơn PDF
-        </button>
-      </div>
+          <Printer size={15} aria-hidden="true" />In hóa đơn
+        </button>} />}
       {error && (
         <p className="live-error" role="alert">
           {error}

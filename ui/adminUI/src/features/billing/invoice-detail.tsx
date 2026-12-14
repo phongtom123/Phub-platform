@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { InvoiceItems } from "../operations/invoice-items";
 import { InvoicePrint } from "../operations/invoice-print";
 import { InvoiceVouchers } from "./invoice-vouchers";
@@ -9,7 +9,7 @@ import type { DataColumn, DataRow } from "../../lib/inline-table-data";
 import { useAdminAuth } from "../../components/admin/auth-provider";
 import styles from "./invoice-detail.module.css";
 
-type Props = { row: DataRow; columns: DataColumn[]; label: (field: string) => string; orderLines?: DataRow[]; embedded?: boolean; hideHeader?: boolean };
+type Props = { row: DataRow; columns: DataColumn[]; label: (field: string) => string; orderLines?: DataRow[]; embedded?: boolean; hideHeader?: boolean; paymentSummary?: ReactNode };
 const dateFormatter = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric",
   hour: "2-digit", minute: "2-digit", hourCycle: "h23",
@@ -37,7 +37,7 @@ function invoiceDate(value: DataRow[string]) {
   return Number.isFinite(date.getTime()) ? dateFormatter.format(date) : "Thời gian không hợp lệ";
 }
 
-export function InvoiceDetail({ row, columns, label, orderLines, embedded = false, hideHeader = false }: Props) {
+export function InvoiceDetail({ row, columns, label, orderLines, embedded = false, hideHeader = false, paymentSummary }: Props) {
   const { portal } = useAdminAuth();
   const [itemsReady, setItemsReady] = useState(false);
   const [vouchersReady, setVouchersReady] = useState(false);
@@ -48,6 +48,7 @@ export function InvoiceDetail({ row, columns, label, orderLines, embedded = fals
 
   return <div className={`invoice-detail ${styles.detail}${embedded ? ` ${styles.embedded}` : ""}`}>
     <InvoicePrint orderId={orderId} ready={itemsReady && (portal !== "staff" || vouchersReady)} />
+    {paymentSummary && <div className={styles.screenOnly}>{paymentSummary}</div>}
     <header className={`${styles.header}${hideHeader ? ` ${styles.movedHeader}` : ""}`}>
       <div className={styles.titleGroup}>
         <span className={styles.invoiceIcon}><ReceiptText size={26} aria-hidden="true" /></span>

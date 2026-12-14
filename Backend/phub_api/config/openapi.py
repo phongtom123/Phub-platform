@@ -55,6 +55,7 @@ Các module mua hàng có đặc tả riêng; không coi CRUD bảng là checkou
 """
 
 TAGS = [
+    {"name": "Shared · Nhập Excel", "description": "NHAN_VIEN nhập mới danh mục đã kiểm tra từ Excel; ghi toàn bộ danh sách trong một transaction, không ghi đè hoặc nhập chứng từ trực tiếp."},
     {"name": "Admin · Định giá nhập hàng", "description": "Tên nhóm API giữ tương thích; NHAN_VIEN sửa giá, preview Decimal và snapshot phiếu."},
     {"name": "Kho · Nghiệp vụ", "description": "NHAN_VIEN xử lý phiếu nhập và tra cứu lịch sử trên tất cả kho. Ghi dữ liệu nguyên tử, chống lặp và kiểm tra phiên bản phiếu."},
     {"name": "Admin · Vận hành", "description": "Đơn hàng, kho, tài chính, thống kê và tiện ích quản trị; ghi qua transaction, yêu cầu Idempotency-Key."},
@@ -300,6 +301,13 @@ def describe_auth_and_public(spec: dict) -> None:
                 operation["tags"] = ["Shared · Metadata"]
                 operation["security"] = [{"BearerAuth": []}, {"SessionCookie": []}]
                 operation["description"] = "Chỉ trả các bảng được phép theo phiên hiện tại. writable phản ánh quyền ghi chung của role. draft_update_path và draft_update_fields chỉ cấp cho NHAN_VIEN sửa thông tin phiếu nháp qua API riêng. create_schema là JSON Schema cho body tạo; không có mật khẩu."
+            elif path == "/api/data/{resource}/import":
+                operation["tags"] = ["Shared · Nhập Excel"]
+                operation["security"] = [{"BearerAuth": []}, {"SessionCookie": []}]
+                operation["x-roles"] = ["NHAN_VIEN"]
+                operation["x-implementation-status"] = "implemented-live-unverified"
+                operation.setdefault("parameters", []).append(deepcopy(ORIGIN_DOCUMENTATION))
+                operation["description"] = "Nhập 1–200 dòng đã đọc từ Excel cho customers, products, suppliers, categories, subcategories hoặc customer-tiers. Chỉ thêm mới; tất cả dòng được kiểm tra trước một INSERT nguyên tử. Trùng mã/khóa ngoại sai thì không lưu dòng nào. Không dùng cho tài khoản, tồn kho hoặc chứng từ."
             elif path.startswith("/api/crm/"):
                 operation["security"] = [{"BearerAuth": []}, {"SessionCookie": []}]
                 report = path in {"/api/crm/report", "/api/crm/review-insights"}

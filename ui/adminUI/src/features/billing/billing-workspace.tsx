@@ -97,6 +97,8 @@ export function BillingWorkspace({ resource, rows, invoiceColumns, version, init
     if (canApply()) { setSnapshot(previous => sameAdminData(previous, value) ? previous : value); onRowChanged(value.record); }
   });
   function select(id: string) { setSelected(id); if (initialId !== null) onDismissInitial(); }
+  const paymentSummary = current && <OrderFinancialSummary orderId={current.detail.order_id} orderStatus={String(current.detail.order.trang_thai)} version={version + retry}
+    financial={current.detail.financial} onRefresh={() => setRetry(value => value + 1)} />;
   const isInvoice = resource === "invoices";
   const noun = isInvoice ? "hóa đơn" : "giao dịch thanh toán";
 
@@ -145,11 +147,9 @@ export function BillingWorkspace({ resource, rows, invoiceColumns, version, init
                 : name === "la_bypass" ? String(current.record[name]) === "true" ? "Thanh toán mô phỏng" : "Không" : text(current.record[name])}</dd>
             </div>)}</dl>
           </section>}
-          <OrderFinancialSummary orderId={current.detail.order_id} orderStatus={String(current.detail.order.trang_thai)} version={version + retry}
-            financial={current.detail.financial} onRefresh={() => setRetry(value => value + 1)} />
           {current.detail.invoice ? <InvoiceDetail key={String(current.detail.invoice.ma_hoadon)} row={current.detail.invoice}
-            columns={invoiceColumns} label={label} orderLines={current.detail.lines} embedded hideHeader={isInvoice} />
-            : <p className={styles.empty}>Đơn hàng chưa có hóa đơn.</p>}
+            columns={invoiceColumns} label={label} orderLines={current.detail.lines} embedded hideHeader={isInvoice} paymentSummary={paymentSummary} />
+            : <>{paymentSummary}<p className={styles.empty}>Đơn hàng chưa có hóa đơn.</p></>}
           <section className={styles.card}>
             <h3>Lịch sử thu và hoàn tiền</h3>
             {current.detail.payments.length ? <ScrollableTable topRail={false}><table className={styles.transactions}>

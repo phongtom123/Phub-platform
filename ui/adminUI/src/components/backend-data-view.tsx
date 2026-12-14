@@ -14,6 +14,7 @@ import { PromotionWorkspace } from "@internal/features/promotions/promotion-work
 import { PromotionRuleDetails, PromotionRuleForm } from "@internal/features/promotions/promotion-rule-form";
 import { InlineDataTable } from "@internal/features/tables/inline-data-table";
 import { ScrollableTable } from "@internal/features/tables/scrollable-table";
+import { ExcelDataTools } from "@internal/features/tables/excel-data-tools";
 import { dataRowKey, inlineStatusLabels, inlineChoiceLabel, type DataRow, type DataColumn } from "@internal/lib/inline-table-data";
 import { listDataColumns } from "@internal/lib/table-presentation";
 import { CustomerDetail } from "@internal/features/customers/customer-detail";
@@ -29,7 +30,9 @@ import { ProductStock } from "@internal/features/products/product-stock";
 import { ProductSuppliers } from "@internal/features/products/product-suppliers";
 import { CategoryDetail } from "@internal/features/categories/category-detail";
 import { OperationPanel } from "@internal/features/operations/operation-panel";
+import { DocumentActions } from "@internal/features/operations/document-actions";
 import { ListFilters } from "@internal/features/operations/list-filters";
+import type { ListFilterValues } from "@internal/features/operations/advanced-list-filters";
 import { ReferenceInput, references } from "@internal/features/operations/reference-input";
 import { StockHistory } from "@internal/features/operations/stock-history";
 import { ManualInvoiceCreator } from "@internal/features/operations/manual-invoice-creator";
@@ -131,13 +134,14 @@ export default function BackendDataView(props: { resource: string; embedded?: bo
 }
 
 function GenericBackendDataView({ resource, embedded = false }: { resource: string; embedded?: boolean }) {
+  const [importNotice, setImportNotice] = useState("");
   const { user, portal } = useAdminAuth();
   const router = useRouter();
   const params = useSearchParams();
   const workflowCreate = params.get("workflow") === "new" && ["orders", "receipts", "invoices"].includes(resource);
   const canCreateManualInvoice = user?.role === "NHAN_VIEN" && user.warehouse_id !== null;
   const filterQuery = params.get("filters") ?? "{}";
-  let filters: Record<string, string> = {};
+  let filters: ListFilterValues = {};
   try { const value = JSON.parse(filterQuery); if (value && typeof value === "object" && !Array.isArray(value)) filters = value; } catch { /* The API reports malformed filters. */ }
   const [meta, setMeta] = useState<Resource | null>(null);
   const [available, setAvailable] = useState<Resource[]>([]);
@@ -449,6 +453,8 @@ function GenericBackendDataView({ resource, embedded = false }: { resource: stri
         {resource === "products" && ["receipt-lines", "receipts", "suppliers"].every(name => available.some(item => item.name === name)) &&
           <ProductSuppliers key={`suppliers:${String(result.data[0].sku ?? "")}`} sku={String(result.data[0].sku ?? "")} />}
         {resource === "inventory" && <StockHistory sku={String(result.data[0].sku)} />}
+        {resource === "receipts" && <DocumentActions kind="receipt" id={String(result.data[0].ma_phieu_nhap)} />}
+        {resource === "transfers" && <DocumentActions kind="transfer" id={String(result.data[0].ma_phieu_chuyen)} />}
         {resource === "promotions" && available.some(item => item.name === "vouchers") && <PromotionVouchers key={`vouchers:${result.data[0].ma_ctkm}`} promotionId={Number(result.data[0].ma_ctkm)} writable={Boolean(available.find(item => item.name === "vouchers")?.writable)} />}
         {!["orders", "invoices", "categories", "promotions"].includes(resource) && <nav className="live-tools" aria-label="Bảng liên quan">{available.filter(item => ({ receipts: ["receipt-lines"], transfers: ["transfer-lines"], vouchers: ["voucher-uses"], subcategories: ["categories", "products"] } as Record<string, string[]>)[resource]?.includes(item.name)).map(item => <Link key={item.name} href={relatedHref(item.name)}>{item.title}</Link>)}</nav>}
       </> : <>
@@ -456,6 +462,9 @@ function GenericBackendDataView({ resource, embedded = false }: { resource: stri
         {["invoices", "payments"].includes(resource) && <nav className="live-tools" aria-label="Hóa đơn và thanh toán"><Link href={dataHref("invoices")}>Hóa đơn</Link><Link href={dataHref("payments")}>Giao dịch thanh toán</Link></nav>}
         <form className="live-tools" onSubmit={e => { e.preventDefault(); if (!inlineEditing) { setSearch(query.trim()); setPage(1); } }}><fieldset className="live-form-fields" disabled={inlineEditing}><input type="search" autoComplete="off" className="live-search" aria-label="Tìm kiếm" value={query} onChange={e => setQuery(e.target.value)} placeholder={resource === "customers" ? "Tìm mã, tên, số điện thoại hoặc địa chỉ…" : "Tìm mã, tên hoặc SKU…"} /><button>Tìm kiếm</button><button type="button" onClick={refresh}>Làm mới</button></fieldset>{["orders", "receipts"].includes(resource) || resource === "invoices" && canCreateManualInvoice ? <Link className="live-primary" href={`/data/${resource}?workflow=new`}>{resource === "orders" ? "+ Tạo đơn tại quầy" : resource === "receipts" ? "+ Lập phiếu nhập" : "+ Lập hóa đơn thủ công"}</Link> : meta.writable && <Link className="live-primary" href={dataHref(resource, { orderId: view.orderId, create: true })}>+ Thêm {meta.title.toLowerCase()}</Link>}</form>
         <ListFilters columns={meta.columns} values={filters} label={label} disabled={inlineEditing} onChange={next => { setPage(1); router.replace(dataHref(resource, { orderId: view.orderId, filters: next })); }} />
+        <ExcelDataTools key={`excel:${resource}`} resource={resource} title={meta.title} columns={meta.columns} keys={meta.keys} writable={meta.writable}
+          query={search} filters={filters} orderId={view.orderId} disabled={inlineEditing} onSaved={count => { setImportNotice(`Đã nhập ${count} dòng từ Excel.`); refresh(); }} onEditingChange={setInlineEditing} />
+        {importNotice && <p className="live-note" role="status">{importNotice}</p>}
         {resource === "customers" && <div className="live-tools"><label>Hồ sơ khách hàng <select aria-label="Lọc hồ sơ khách hàng"
           value={filters.luu_tru_luc ?? "ACTIVE"} disabled={inlineEditing} onChange={event => {
             setPage(1); router.replace(dataHref(resource, { filters: { ...filters, luu_tru_luc: event.target.value } }));

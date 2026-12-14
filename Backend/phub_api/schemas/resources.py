@@ -4,9 +4,20 @@ from decimal import Decimal
 from functools import lru_cache
 from uuid import UUID
 
-from pydantic import ConfigDict, Field, create_model
+from pydantic import BaseModel, ConfigDict, Field, create_model
+from typing import Any
 
 from phub_api.models.resources import RESOURCES, SYSTEM_FIELDS, public_columns
+
+
+class TableImportBody(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    rows: list[dict[str, Any]] = Field(min_length=1, max_length=200)
+
+
+class TableImportResult(BaseModel):
+    data: list[dict[str, Any]]
+    imported: int
 
 
 @lru_cache

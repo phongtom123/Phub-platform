@@ -167,9 +167,35 @@ def table_filters(name: str, raw: str | None):
             if value in ('', None):
                 continue
             field, _, suffix = key.partition('__')
-            if field not in columns or suffix not in {'', 'from', 'to'} or isinstance(value, (list, dict, bool)):
+            if field not in columns or isinstance(value, (dict, bool)):
                 raise ValueError
             kind = columns[field]['type']
+            if suffix == 'in' and name == 'customers' and field == 'tinh_thanh_md':
+                if not isinstance(value, list) or not 1 <= len(value) <= 63 or any(
+                    not isinstance(city, str) or not city.strip() or len(city) > 200 for city in value
+                ):
+                    raise ValueError
+                aliases = {
+                    'Hồ Chí Minh': ['Hồ Chí Minh', 'TP.HCM', 'TP HCM', 'TP. Hồ Chí Minh', 'Thành phố Hồ Chí Minh'],
+                    'Hà Nội': ['Hà Nội', 'TP. Hà Nội', 'Thành phố Hà Nội'],
+                }
+                cities = [alias for city in value for alias in aliases.get(city.strip(), [city.strip()])]
+                result.append((field, 'in_', list(dict.fromkeys(cities))))
+                continue
+            if isinstance(value, list):
+                raise ValueError
+            if suffix in {'gt', 'gte', 'lt', 'lte', 'eq'}:
+                if not kind.startswith('decimal') and kind != 'int':
+                    raise ValueError
+                if not re.fullmatch(r'\d{1,16}(?:\.\d{1,2})?', str(value)):
+                    raise ValueError
+                number = Decimal(str(value))
+                if kind == 'int' and (number != number.to_integral_value() or number > 2**31 - 1):
+                    raise ValueError
+                result.append((field, suffix, str(value)))
+                continue
+            if suffix not in {'', 'from', 'to'}:
+                raise ValueError
             if suffix:
                 if kind not in {'date', 'datetime', 'timestamptz'}:
                     raise ValueError

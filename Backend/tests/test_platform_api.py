@@ -54,6 +54,89 @@ def test_health_is_offline():
         assert client.get("/api/health").json() == {"status": "ok"}
 
 
+def test_invoice_comparisons_are_combined_with_existing_filters(platform_client):
+    client, state, requests = platform_client
+    filters = {"tong_tien_sau_thue__gt": "5000000.00", "tong_tien_sau_thue__lte": "10000000", "thoi_gian_lap__from": "2026-11-01"}
+    result = client.get('/api/data/invoices', params={'filters': json.dumps(filters)})
+    assert result.status_code == 200 and result.json()['filters'] == filters
+    params = requests[-1].url.params
+    assert params.get_list('tong_tien_sau_thue') == ['gt.5000000.00', 'lte.10000000']
+    assert params['thoi_gian_lap'] == 'gte.2026-10-31T17:00:00+00:00'
+
+
+@pytest.mark.parametrize('filters', [
+    {'tong_tien_sau_thue__gt': 'NaN'}, {'tong_tien_sau_thue__gte': '-1'},
+    {'tong_tien_sau_thue__lt': '0),ma_hoadon.neq.x'}, {'tong_tien_sau_thue__lte': '1.001'},
+    {'ten_nguoi_mua__gt': '100'}, {'tong_tien_sau_thue__delete': '100'},
+])
+def test_unsafe_numeric_filters_never_reach_database(platform_client, filters):
+    client, state, requests = platform_client
+    assert client.get('/api/data/invoices', params={'filters': json.dumps(filters)}).status_code == 422
+    assert not requests
+
+
+def test_city_union_preserves_customer_scope_and_archive_filter(platform_client):
+    client, state, requests = platform_client
+    state['actor'] = CUSTOMER
+    filters = {'tinh_thanh_md__in': ['Hồ Chí Minh', 'Hà Nội']}
+    result = client.get('/api/data/customers', params={'filters': json.dumps(filters), 'q': 'Nguyễn'})
+    assert result.status_code == 200 and result.json()['filters'] == filters
+    params = requests[-1].url.params
+    assert params['ma_kh'] == 'eq.KH3' and params['luu_tru_luc'] == 'is.null'
+    assert params['tinh_thanh_md'].startswith('in.(') and 'Hà Nội' in params['tinh_thanh_md'] and 'TP.HCM' in params['tinh_thanh_md']
+    assert 'Nguyễn' in params['or']
+
+
+@pytest.mark.parametrize('cities', [[], [''], [1], ['x' * 201], 'Hà Nội', ['Hà Nội'] * 64])
+def test_invalid_city_list_is_rejected(platform_client, cities):
+    client, state, requests = platform_client
+    assert client.get('/api/data/customers', params={'filters': json.dumps({'tinh_thanh_md__in': cities})}).status_code == 422
+    assert not requests
+
+
+def test_excel_import_validates_then_sends_one_atomic_insert(platform_client):
+    client, state, requests = platform_client
+    state['rows'] = [{'ma_kh': 'NEW1', 'ten_kh': 'Khách 1'}, {'ma_kh': 'NEW2', 'ten_kh': 'Khách 2'}]
+    result = client.post('/api/data/customers/import', headers=ORIGIN, json={'rows': state['rows']})
+    assert result.status_code == 201 and result.json()['imported'] == 2
+    assert len(requests) == 1 and requests[0].method == 'POST'
+    assert [row['ma_kh'] for row in json.loads(requests[0].content)] == ['NEW1', 'NEW2']
+
+
+@pytest.mark.parametrize('rows', [
+    [{'ma_kh': 'NEW1', 'ten_kh': 'Hợp lệ'}, {'ma_kh': 'NEW2'}],
+    [{'ma_kh': 'NEW1', 'ten_kh': 'A'}, {'ma_kh': 'NEW1', 'ten_kh': 'B'}],
+    [{'ma_kh': 'NEW1', 'ten_kh': 'A', 'luu_tru_luc': '2026-01-01'}],
+    [], [{'ma_kh': 'X', 'ten_kh': 'Y'}] * 201,
+])
+def test_invalid_import_does_not_write_any_rows(platform_client, rows):
+    client, state, requests = platform_client
+    assert client.post('/api/data/customers/import', headers=ORIGIN, json={'rows': rows}).status_code == 422
+    assert not requests
+
+
+@pytest.mark.parametrize('resource', ['accounts', 'orders', 'invoices', 'payments', 'inventory', 'receipt-lines'])
+def test_import_cannot_bypass_document_or_account_workflows(platform_client, resource):
+    client, state, requests = platform_client
+    assert client.post(f'/api/data/{resource}/import', headers=ORIGIN, json={'rows': [{'x': 1}]}).status_code == 403
+    assert not requests
+
+
+@pytest.mark.parametrize('actor', [ADMIN, CUSTOMER])
+def test_import_enforces_existing_write_roles(platform_client, actor):
+    client, state, requests = platform_client
+    state['actor'] = actor
+    assert client.post('/api/data/customers/import', headers=ORIGIN, json={'rows': [{'ma_kh': 'X', 'ten_kh': 'Y'}]}).status_code == 403
+    assert not requests
+
+
+def test_import_database_conflict_is_reported_without_retry(platform_client):
+    client, state, requests = platform_client
+    state['error'] = {'code': '23505', 'message': 'duplicate key', 'details': '', 'hint': ''}
+    result = client.post('/api/data/customers/import', headers=ORIGIN, json={'rows': [{'ma_kh': 'X', 'ten_kh': 'Y'}]})
+    assert result.status_code == 409 and len(requests) == 1
+
+
 def test_customer_keyword_search_keeps_ownership_archive_scope_and_pagination(platform_client):
     client, state, requests = platform_client
     state["actor"] = CUSTOMER

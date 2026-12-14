@@ -3,6 +3,9 @@ import { useState } from "react";
 import type { DataColumn } from "../../lib/inline-table-data";
 import { inlineChoiceLabel } from "../../lib/inline-table-data";
 import { ReferenceInput, references } from "./reference-input";
+import { AdvancedListFilters, type ListFilterValues } from "./advanced-list-filters";
+import { ChevronDown, RotateCcw, SlidersHorizontal } from "lucide-react";
+import styles from "./list-filters.module.css";
 
 export function ListFilters({
   columns,
@@ -12,12 +15,13 @@ export function ListFilters({
   disabled,
 }: {
   columns: DataColumn[];
-  values: Record<string, string>;
-  onChange: (values: Record<string, string>) => void;
+  values: ListFilterValues;
+  onChange: (values: ListFilterValues) => void;
   label: (name: string) => string;
   disabled: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const valueOf = (key: string) => typeof values[key] === "string" ? values[key] : "";
   const set = (key: string, value: string) => {
     const next = { ...values };
     if (value) next[key] = value;
@@ -48,20 +52,21 @@ export function ListFilters({
     ].includes(c.name),
   );
   return (
-    <details className="operation-history" onToggle={event => setOpen(event.currentTarget.open)}>
-      <summary>
-        Bộ lọc
-        {Object.keys(values).length ? ` (${Object.keys(values).length})` : ""}
+    <details className={`operation-history ${styles.panel}`} data-list-filters onToggle={event => setOpen(event.currentTarget.open)}>
+      <summary className={styles.summary}>
+        <SlidersHorizontal size={15} aria-hidden="true" /><span>Bộ lọc</span>
+        {Object.keys(values).length > 0 && <span className={styles.count}>{Object.keys(values).length}</span>}
+        <ChevronDown size={15} className={styles.chevron} aria-hidden="true" />
       </summary>
-      {open && <div className="live-filters">
+      {open && <div className={styles.body}>{(select.length > 0 || day || Object.keys(values).length > 0) && <div className={styles.basicRow}><div className={styles.fields}>
         {select.map((c) => (
-          <label key={c.name}>
+          <label key={c.name} className={styles.field}>
             {label(c.name)}
             {references[c.name] ? (
               <ReferenceInput
                 field={c.name}
                 label={`Tất cả ${label(c.name).toLowerCase()}`}
-                value={values[c.name] ?? ""}
+                value={valueOf(c.name)}
                 onChange={(value) => set(c.name, value)}
                 disabled={disabled}
                 searchable={false}
@@ -70,7 +75,7 @@ export function ListFilters({
               <select
                 aria-label={`Lọc ${label(c.name).toLowerCase()}`}
                 disabled={disabled}
-                value={values[c.name] ?? ""}
+                value={valueOf(c.name)}
                 onChange={(e) => set(c.name, e.target.value)}
               >
                 <option value="">Tất cả</option>
@@ -111,36 +116,37 @@ export function ListFilters({
         ))}
         {day && (
           <>
-            <label>
+            <label className={styles.field}>
               Từ ngày
               <input
                 type="date"
                 disabled={disabled}
-                value={values[`${day.name}__from`] ?? ""}
+                value={valueOf(`${day.name}__from`)}
                 onChange={(e) => set(`${day.name}__from`, e.target.value)}
               />
             </label>
-            <label>
+            <label className={styles.field}>
               Đến ngày
               <input
                 type="date"
                 disabled={disabled}
-                value={values[`${day.name}__to`] ?? ""}
+                value={valueOf(`${day.name}__to`)}
                 onChange={(e) => set(`${day.name}__to`, e.target.value)}
               />
             </label>
           </>
         )}
-        {Object.keys(values).length > 0 && (
+        </div>{Object.keys(values).length > 0 && (
           <button
+            className={styles.reset}
             type="button"
             disabled={disabled}
             onClick={() => onChange({})}
           >
-            Xóa bộ lọc
+            <RotateCcw size={13} aria-hidden="true" />Xóa bộ lọc
           </button>
         )}
-      </div>}
+      </div>}<AdvancedListFilters columns={columns} values={values} onChange={onChange} label={label} disabled={disabled} /></div>}
     </details>
   );
 }

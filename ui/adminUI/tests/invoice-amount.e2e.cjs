@@ -128,6 +128,11 @@ function report(params) {
     const Excel = require('exceljs');
     const workbook = new Excel.Workbook();
     await workbook.xlsx.readFile(await download.path());
+    const pdfDownloadPromise = page.waitForEvent('download', { timeout: 60000 });
+    await panel.getByRole('button', { name: 'Tải PDF', exact: true }).click();
+    const pdfDownload = await pdfDownloadPromise;
+    assert.ok(pdfDownload.suggestedFilename().endsWith('.pdf'));
+    assert.equal(fs.readFileSync(await pdfDownload.path()).subarray(0, 5).toString(), '%PDF-');
     const sheet = workbook.worksheets[0];
     assert.equal(sheet.getCell('A' + sheet.rowCount).text, 'Tổng');
     assert.equal(sheet.getCell('B' + sheet.rowCount).value, 1);

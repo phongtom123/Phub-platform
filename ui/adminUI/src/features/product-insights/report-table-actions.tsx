@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Download, Printer } from "lucide-react";
 import { addExcelTable, createExcelWorkbook, downloadExcelWorkbook } from "../../lib/excel-export";
+import { renderBusinessDocument } from "../../lib/business-documents";
 import styles from "./product-insights.module.css";
 
 type ReportTableActionsProps = {
@@ -64,6 +65,19 @@ export function ReportTableActions({
   const targetRef = tableContainer ?? localRef;
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const exportPdf = async () => {
+    const table = targetRef.current?.querySelector("table"), header = table?.tHead?.rows[0];
+    if (!table || !header) { setError("Không tìm thấy bảng để xuất PDF."); return; }
+    setExporting(true); setError(null);
+    try {
+      const headers = excelData?.headers ?? Array.from(header.cells, cell => cell.innerText.trim());
+      const rows = excelData ? excelData.rows.map(row => row.map(value => String(value ?? "")))
+        : Array.from(table.querySelectorAll<HTMLTableRowElement>("tbody tr, tfoot tr"), row => Array.from(row.cells, cell => cell.innerText.trim()));
+      await renderBusinessDocument({ title: printTitle, code: sheetName, facts: [], headers, rows, totals: [] }, "download");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Không xuất được PDF."); }
+    finally { setExporting(false); }
+  };
 
   const exportTable = async () => {
     const table = targetRef.current?.querySelector("table");
@@ -143,6 +157,7 @@ export function ReportTableActions({
           <Printer size={15} aria-hidden="true" />
           In bảng
         </button>
+        <button type="button" className={styles.tableActionButton} onClick={() => void exportPdf()} disabled={disabled || exporting}>Tải PDF</button>
       </div>
       {error && <p className={styles.dateFilterError} role="alert">{error}</p>}
       {children && <div ref={localRef} className={styles.tablePrintArea}>

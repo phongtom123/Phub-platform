@@ -2,6 +2,7 @@
 .embedded { grid-template-columns: minmax(0, 1fr); }
 .embedded > * { min-width: 0; }
 .detail .header.movedHeader { display: none; }
+@media print { .screenOnly { display: none; } }
 @media print { .detail .header.movedHeader { display: flex; } }
 .detail .header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px; padding-bottom: 24px; border-bottom: 1px solid #e3e8e1; }
 .titleGroup { display: flex; align-items: center; gap: 14px; min-width: 0; }
